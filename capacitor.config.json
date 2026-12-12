@@ -1,0 +1,8 @@
+{
+  "appId": "com.appspell.geiger",
+  "appName": "Geiger",
+  "webDir": "dist",
+  "backgroundColor": "#120c06",
+  "ios": { "contentInset": "never", "backgroundColor": "#120c06" },
+  "android": { "backgroundColor": "#120c06" }
+}
