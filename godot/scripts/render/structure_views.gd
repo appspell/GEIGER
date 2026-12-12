@@ -12,10 +12,6 @@ var _items := {} # id -> {ring_mat, light_mat, owner, sign}
 
 
 func build_all() -> void:
-	var concrete := P.paint(Color("#8e8574"), 0.15)
-	var rust := P.paint(Color("#7d6a58"), 0.9)
-	var dark := P.metal(Color("#2a2520"), 0.65)
-	var steel := P.metal(Color("#b9b2a6"), 0.3)
 	for s in world.map.structures:
 		var n := Node3D.new()
 		var c = s.center()
@@ -41,27 +37,16 @@ func build_all() -> void:
 		rmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		n.add_child(rmi)
 		var sign: Node3D = null
+		var win: MeshInstance3D = null
+		var flag_mat: ShaderMaterial = null
 		if s.kind == "base":
-			P.cyl(n, 1.7, 1.9, 0.25, concrete, Vector3(0, 0.12, 0), Vector3.ZERO, 8)
-			P.torus(n, 1.75, 0.03, light, Vector3(0, 0.26, 0))
-			P.cyl(n, 0.5, 0.75, 1.0, concrete, Vector3(0, 0.75, 0), Vector3.ZERO, 8)
-			P.box(n, Vector3(0.6, 0.12, 0.08), dark, Vector3(0.45, 0.85, 0)) # firing slit
-			P.cyl(n, 0.03, 0.05, 1.8, steel, Vector3(0.2, 2.1, 0.2)) # radio mast
-			P.sphere(n, 0.06, light, Vector3(0.2, 3.0, 0.2))
-			for i in 8:
-				var a := i * TAU / 8
-				P.box(n, Vector3(0.12, 0.55, 0.12), concrete, Vector3(cos(a) * 1.5, 0.5, sin(a) * 1.5))
+			flag_mat = ShaderMaterial.new()
+			flag_mat.shader = load("res://shaders/flag.gdshader")
+			Buildings.hq(n, light, flag_mat)
 		else:
-			P.box(n, Vector3(1.2, 0.75, 1.2), rust, Vector3(0, 0.38, 0))
-			P.box(n, Vector3(1.32, 0.08, 1.32), dark, Vector3(0, 0.78, 0))
-			P.box(n, Vector3(1.22, 0.06, 1.22), light, Vector3(0, 0.56, 0))
-			P.cyl(n, 0.11, 0.14, 0.9, rust, Vector3(0.4, 1.1, -0.4)) # chimney
-			P.cyl(n, 0.25, 0.25, 0.5, steel, Vector3(-0.35, 1.0, 0.35)) # tank
-			sign = Node3D.new()
-			sign.position.y = 1.35
-			n.add_child(sign)
-			P.sphere(sign, 0.18, P.glow(Cfg.PART_COLORS[s.ftype], 2.4))
-		_items[s.id] = {"ring": ring, "light": light, "owner": 99, "sign": sign, "s": s}
+			win = Buildings.factory(n, light, s.ftype)
+			Buildings.smoke(n, Vector3(-0.55, 2.4, -0.42), EnvBuilder.is_mobile())
+		_items[s.id] = {"ring": ring, "light": light, "owner": 99, "sign": sign, "s": s, "win": win, "flag": flag_mat}
 
 
 func sync(t: float) -> void:
@@ -72,7 +57,11 @@ func sync(t: float) -> void:
 			it.owner = s.owner
 			it.light.emission = TEAM[s.owner]
 			it.ring.albedo_color = Color(TEAM[s.owner], 0.55)
+			if it.win:
+				it.win.material_override = Buildings.M.windows(s.owner == 0)
+			if it.flag:
+				it.flag.set_shader_parameter("team_color", TEAM[s.owner])
 		if s.cap_side != -1:
 			it.ring.albedo_color = Color(TEAM[s.owner].lerp(TEAM[s.cap_side], s.progress), 0.7)
-		if it.sign:
-			it.sign.position.y = 1.35 + sin(t * 2.0 + id) * 0.07
+		if it.flag:
+			it.flag.set_shader_parameter("time_s", t)

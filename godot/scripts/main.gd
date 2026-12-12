@@ -101,6 +101,14 @@ func start_match(seed: int, level: String) -> void:
 	if _demo:
 		rig.target = units.hotspot()
 		rig.dist = 12.0
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--look="): # debug: frame a structure kind
+			for s in map.structures:
+				if s.kind == a.substr(7):
+					rig.target = Vector3(s.tx + 0.5, 0, s.ty + 0.5)
+					rig.dist = 7.5
+					rig.yaw = -PI / 4 + 0.4
+					break
 	var f: Dictionary = Factions.get_data(world.factions[0])
 	print("You command the %s (%s). Enemy: %s" % [f.name, f.season, Factions.get_data(world.factions[1]).name])
 
