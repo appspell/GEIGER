@@ -1,0 +1,52 @@
+class_name Economy
+extends RefCounted
+## Daily income and the capture rules.
+
+
+static func pay_income(w: World) -> void:
+	for s in w.map.structures:
+		if s.owner == -1:
+			continue
+		var r: Dictionary = w.res[s.owner]
+		var mul: float = w.income_mul[s.owner]
+		if s.kind == "base":
+			r.general += Cfg.INCOME_BASE * mul
+		else:
+			r.general += Cfg.INCOME_FACTORY_GENERAL * mul
+			r[s.ftype] += Cfg.INCOME_FACTORY_SPECIFIC * mul
+
+
+static func capture_radius(s: GData.Struct) -> float:
+	return Cfg.CAPTURE_BASE_R if s.kind == "base" else Cfg.CAPTURE_FACTORY_R
+
+
+## A structure flips when only one side's robots stand on its pad long enough.
+## Contested pads freeze; an unattended pad slowly loses partial progress.
+static func update_capture(w: World, dt: float) -> void:
+	for s in w.map.structures:
+		var c: Vector2 = s.center()
+		var R := capture_radius(s)
+		var n := [0, 0]
+		for r in w.robots:
+			if r.alive and r.pos().distance_squared_to(c) <= R * R:
+				n[r.side] += 1
+		if n[0] > 0 and n[1] > 0:
+			continue
+		var side := 0 if n[0] > 0 else (1 if n[1] > 0 else -1)
+		if side == -1 or side == s.owner:
+			s.progress = maxf(0.0, s.progress - Cfg.CAPTURE_DECAY * dt)
+			if s.progress == 0.0:
+				s.cap_side = -1
+			continue
+		if s.cap_side != side and s.progress > 0.0:
+			s.progress = maxf(0.0, s.progress - Cfg.CAPTURE_DECAY * 2.0 * dt)
+			continue
+		s.cap_side = side
+		var rate := Cfg.CAPTURE_BASE_RATE if s.kind == "base" else Cfg.CAPTURE_FACTORY_RATE
+		s.progress += rate * mini(3, n[side]) * dt
+		if s.progress >= 1.0:
+			var prev: int = s.owner
+			s.owner = side
+			s.progress = 0.0
+			s.cap_side = -1
+			w.emit("capture", {"id": s.id, "owner": side, "prev": prev})
