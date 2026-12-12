@@ -5,6 +5,7 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { desertEnvironment, halfFloatRenderable } from './envmap';
+import { SKY } from './sky';
 
 /** Vignette + subtle chromatic fringe + film grain, applied after bloom. */
 const GradeShader = {
@@ -24,7 +25,7 @@ const GradeShader = {
       // faded, sun-bleached print: lift blacks, pull saturation, warm highlights
       float l = dot(col, vec3(0.299, 0.587, 0.114));
       col = mix(vec3(l), col, 0.82);
-      col = col * vec3(1.0, 1.02, 0.86) + vec3(0.02, 0.025, 0.008);
+      col = col * vec3(1.02, 1.0, 0.94) + vec3(0.015, 0.015, 0.018); // painterly overcast grade
       float vig = smoothstep(0.95, 0.3, length(c * vec2(1.1, 1.0)));
       col *= mix(0.45, 1.0, vig);
       col += (h(vUv * 800.0) - 0.5) * 0.045;
@@ -50,16 +51,16 @@ export class Stage {
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.0;
-    this.scene.background = new THREE.Color(0x8f9470);
-    this.scene.fog = new THREE.FogExp2(0x9a9470, 0.0085);
+    this.scene.background = new THREE.Color(SKY.fog);
+    this.scene.fog = new THREE.FogExp2(SKY.fog, 0.011);
     this.camera = new THREE.PerspectiveCamera(42, 1, 0.5, 300);
 
     const env = desertEnvironment(this.renderer);
     this.scene.environment = env;
     this.scene.environmentIntensity = 0.55;
     // without image-based light, a stronger sky fill keeps metal from going black
-    this.scene.add(new THREE.HemisphereLight(0xffd2a0, 0x4a2a18, env ? 0.35 : 0.9));
-    this.sun = new THREE.DirectionalLight(0xffc78a, 3.0);
+    this.scene.add(new THREE.HemisphereLight(0xc8d2d8, 0x4a4630, env ? 0.6 : 1.2));
+    this.sun = new THREE.DirectionalLight(0xfff0dc, 2.0);
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(2048, 2048);
     this.sun.shadow.radius = 3;

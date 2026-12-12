@@ -3,7 +3,7 @@ import { Rng } from '../core/rng';
 import { Tile, type MapData } from '../core/types';
 import type { Heightfield } from './heightfield';
 import { concrete, corrugated } from './textures';
-import { balloon, cable, fence, overpass, pylon, radarMast, shack, tyres } from './wastelandProps';
+import { balloon, cable, cow, distantHills, dryingRack, fence, logCabin, overpass, pylon, radarMast, tyres } from './wastelandProps';
 
 // Purely cosmetic set dressing: landmarks on mesa tops, junk and bones on the
 // flats, plus a few animated animals. Nothing here affects the simulation.
@@ -153,6 +153,9 @@ export class Decor {
   private lizards: Lizard[] = [];
   private birds: Bird[] = [];
   private balloons: { o: THREE.Group; base: THREE.Vector3; ph: number }[] = [];
+  /** World positions of cabin chimneys (the view puffs smoke from them). */
+  readonly chimneys: THREE.Vector3[] = [];
+  private cows: { o: THREE.Group; head: THREE.Object3D; tx: number; tz: number; wait: number; home: THREE.Vector2 }[] = [];
 
   constructor(private m: MapData, private hf: Heightfield) {
     const rng = new Rng(m.seed + 555);
@@ -195,16 +198,24 @@ export class Decor {
       put(o, x + rng.range(0.3, 0.7), y + rng.range(0.3, 0.7), rng.next() * Math.PI * 2);
     }
     // wasteland junk on open ground (small, away from structures)
-    const junk = [() => tyres(() => rng.next()), () => shack(), () => fence(rng.int(2, 3), () => rng.next())];
+    const cabin = () => {
+      const c = logCabin();
+      c.g.userData.chimney = c.chimney;
+      return c.g;
+    };
+    const junk = [() => tyres(() => rng.next()), cabin, () => dryingRack(), () => dryingRack(), () => fence(rng.int(2, 3), () => rng.next())];
     for (let i = 0, n = 0; i < 800 && n < 10; i++) {
       const x = rng.int(2, m.w - 5);
       const y = rng.int(2, m.h - 3);
       const t = m.tiles[y * m.w + x];
       if (t !== Tile.Rough || !farFromStructures(x, y, 5) || !spaced(x, y, 5)) continue;
-      put(rng.pick(junk)(), x + 0.5, y + 0.5, rng.next() * Math.PI * 2);
+      const o = rng.pick(junk)();
+      put(o, x + 0.5, y + 0.5, rng.next() * Math.PI * 2);
+      if (o.userData.chimney) this.chimneys.push(o.localToWorld((o.userData.chimney as THREE.Vector3).clone()));
       n++;
     }
     this.outskirts(rng);
+    this.root.add(distantHills(m.w / 2, m.h / 2, Math.max(m.w, m.h) * 1.3, () => rng.next()));
     // surveillance balloons drifting high above the field
     for (let i = 0; i < 3; i++) {
       const o = balloon();
@@ -214,7 +225,17 @@ export class Decor {
       this.balloons.push({ o, base, ph: rng.next() * 6 });
     }
     // wildlife
-    for (let i = 0; i < 400 && this.lizards.length < 8; i++) {
+    for (let i = 0; i < 400 && this.cows.length < 6; i++) {
+      const x = rng.int(2, m.w - 3);
+      const y = rng.int(2, m.h - 3);
+      if (m.tiles[y * m.w + x] !== Tile.Flat || !farFromStructures(x, y, 6)) continue;
+      const c = cow(rng.chance(0.5));
+      c.g.position.set(x + 0.5, 0, y + 0.5);
+      c.g.rotation.y = rng.next() * 6;
+      this.root.add(c.g);
+      this.cows.push({ o: c.g, head: c.head, tx: x + 0.5, tz: y + 0.5, wait: rng.next() * 5, home: new THREE.Vector2(x + 0.5, y + 0.5) });
+    }
+    for (let i = 0; i < 400 && this.lizards.length < 0; i++) {
       const x = rng.int(2, m.w - 3);
       const y = rng.int(2, m.h - 3);
       if (m.tiles[y * m.w + x] !== Tile.Flat || !farFromStructures(x, y, 5)) continue;
@@ -260,7 +281,7 @@ export class Decor {
   /** A band of wasteland beyond the map edge: power line, broken overpass, radar, shacks. */
   private outskirts(rng: Rng) {
     const m = this.m;
-    const ground = new THREE.Mesh(new THREE.RingGeometry(0, 1, 4, 1).scale(m.w * 1.6, m.h * 1.6, 1).rotateX(-Math.PI / 2).rotateY(Math.PI / 4), new THREE.MeshStandardMaterial({ color: 0x8a6a45, roughness: 1 }));
+    const ground = new THREE.Mesh(new THREE.RingGeometry(0, 1, 4, 1).scale(m.w * 1.6, m.h * 1.6, 1).rotateX(-Math.PI / 2).rotateY(Math.PI / 4), new THREE.MeshStandardMaterial({ color: 0x4c5232, roughness: 1 }));
     ground.position.set(m.w / 2, 0.9, m.h / 2);
     ground.receiveShadow = true;
     this.root.add(ground);
@@ -293,7 +314,7 @@ export class Decor {
     radar.position.set(m.w + 3.5, 0.9, m.h * rng.range(0.6, 0.9));
     this.root.add(radar);
     for (let i = 0; i < 6; i++) {
-      const s = rng.chance(0.5) ? shack() : tyres(() => rng.next());
+      const s = rng.chance(0.6) ? logCabin().g : dryingRack();
       const edge = rng.int(0, 3);
       const along = rng.range(2, (edge % 2 ? m.h : m.w) - 2);
       const out = rng.range(1.5, 4);
@@ -305,6 +326,35 @@ export class Decor {
   }
 
   update(t: number, dt: number) {
+    for (const c of this.cows) {
+      const p = c.o.position;
+      if (c.wait > 0) {
+        c.wait -= dt;
+        c.head.rotation.z = -0.5 + Math.sin(t * 2 + p.x) * 0.08; // grazing
+        if (c.wait <= 0) {
+          const nx = c.home.x + (Math.random() - 0.5) * 3;
+          const nz = c.home.y + (Math.random() - 0.5) * 3;
+          if (this.m.tiles[Math.floor(nz) * this.m.w + Math.floor(nx)] === Tile.Flat) {
+            c.tx = nx;
+            c.tz = nz;
+          } else c.wait = 2;
+        }
+        continue;
+      }
+      const dx = c.tx - p.x;
+      const dz = c.tz - p.z;
+      const d = Math.hypot(dx, dz);
+      c.head.rotation.z = 0;
+      if (d < 0.05) {
+        c.wait = 4 + Math.random() * 8;
+        continue;
+      }
+      const step = Math.min(d, 0.25 * dt);
+      p.x += (dx / d) * step;
+      p.z += (dz / d) * step;
+      p.y = this.hf.ground(p.x, p.z);
+      c.o.rotation.y = -Math.atan2(dz, dx);
+    }
     for (const b of this.balloons) {
       b.o.position.set(b.base.x + Math.sin(t * 0.05 + b.ph) * 4, b.base.y + Math.sin(t * 0.4 + b.ph) * 0.2, b.base.z + Math.cos(t * 0.04 + b.ph) * 4);
       b.o.rotation.z = Math.sin(t * 0.6 + b.ph) * 0.05;

@@ -1,5 +1,6 @@
 import { CHASSIS, CIRCUIT, CORE, PART_COLORS, WEAPONS, canAfford, designParts, isValidDesign, robotStats } from '../core/config';
 import type { ChassisKind, Design, OrderKind, Robot, Structure, WeaponKind } from '../core/types';
+import { FACTIONS } from '../core/factions';
 import type { World } from '../sim/world';
 import { button, el } from './dom';
 import { robotPreview } from './robotPreview';
@@ -55,7 +56,7 @@ export class BuildPanel {
 
   private render() {
     const r = this.root;
-    const h = el('h3', '', `Assembly bay <small>pick parts · see the robot · build</small>`);
+    const h = el('h3', '', `${FACTIONS[this.w.factions[0]].name} bay <small>pick parts · see the robot · build</small>`);
     h.append(button('✕', () => this.onClose(), 'close'));
     const layout = el('div', 'bay-grid');
     const left = el('div', 'bay-left');
@@ -120,7 +121,7 @@ export class BuildPanel {
     const d = this.design;
     lastDesign = { ...d, weapons: [...d.weapons] };
     lastOrder = this.after;
-    robotPreview.show(d);
+    robotPreview.show(d, this.w.factions[0]);
     const st = robotStats(d);
     const total = designParts(d).reduce((s, [, c]) => s + c, 0);
     this.statsEl.innerHTML = `<span>HP <b>${st.maxHp}</b></span><span>SPD <b>${st.speed.toFixed(1)}</b></span><span>DMG <b>${st.dps.toFixed(1)}</b>/s</span><span>RNG <b>${st.range ? st.range.toFixed(1) : '–'}</b></span>`;

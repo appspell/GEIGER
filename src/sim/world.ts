@@ -1,4 +1,5 @@
 import { DAY_SECONDS, ROBOT_CAP, START_GENERAL, TICK, canAfford, isValidDesign, pay, robotStats } from '../core/config';
+import type { FactionId } from '../core/factions';
 import { Rng } from '../core/rng';
 import { RES_KINDS, type Design, type MapData, type Order, type Projectile, type Resources, type Robot, type SimEvent, type Structure } from '../core/types';
 import { nearestPassable, passableWorld as passableAt } from '../map/grid';
@@ -18,6 +19,8 @@ export class World {
   time = 0;
   day = 1;
   winner: 0 | 1 | -1 = -1;
+  /** Cosmetic faction of each side (player, enemy). */
+  factions: [FactionId, FactionId] = ['ironmark', 'stiltborn'];
   /** Structure ids each side's robots must not target (adaptive mercy). */
   spared: [Set<number>, Set<number>] = [new Set(), new Set()];
   events: SimEvent[] = [];

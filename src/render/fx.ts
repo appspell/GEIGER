@@ -18,21 +18,22 @@ class Particles {
   private head = 0;
   private geo = new THREE.BufferGeometry();
 
-  constructor(pixelRatio: number) {
+  constructor(pixelRatio: number, soft = false) {
     this.geo.setAttribute('position', new THREE.BufferAttribute(this.pos, 3).setUsage(THREE.DynamicDrawUsage));
     this.geo.setAttribute('aColor', new THREE.BufferAttribute(this.col, 3).setUsage(THREE.DynamicDrawUsage));
     this.geo.setAttribute('aSize', new THREE.BufferAttribute(this.size, 1).setUsage(THREE.DynamicDrawUsage));
     this.geo.setAttribute('aAlpha', new THREE.BufferAttribute(this.alpha, 1).setUsage(THREE.DynamicDrawUsage));
     const mat = new THREE.ShaderMaterial({
-      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-      uniforms: { uScale: { value: 420 * pixelRatio } },
+      transparent: true, depthWrite: false, blending: soft ? THREE.NormalBlending : THREE.AdditiveBlending,
+      uniforms: { uScale: { value: 420 * pixelRatio }, uSoft: { value: soft ? 1 : 0 } },
       vertexShader: `attribute vec3 aColor; attribute float aSize; attribute float aAlpha; uniform float uScale;
         varying vec3 vC; varying float vA;
         void main(){ vC = aColor; vA = aAlpha; vec4 mv = modelViewMatrix * vec4(position,1.0);
           gl_PointSize = aSize * uScale / -mv.z; gl_Position = projectionMatrix * mv; }`,
-      fragmentShader: `varying vec3 vC; varying float vA;
+      fragmentShader: `uniform float uSoft; varying vec3 vC; varying float vA;
         void main(){ vec2 p = gl_PointCoord * 2.0 - 1.0; float d = dot(p,p); if (d > 1.0) discard;
-          float f = exp(-d * 3.0); gl_FragColor = vec4(vC * f * vA * 2.2, 1.0); }`,
+          float f = exp(-d * 3.0);
+          gl_FragColor = uSoft > 0.5 ? vec4(vC, f * vA * 0.45) : vec4(vC * f * vA * 2.2, 1.0); }`,
     });
     this.points = new THREE.Points(this.geo, mat);
     this.points.frustumCulled = false;
@@ -85,6 +86,7 @@ interface Wave { mesh: THREE.Mesh; t: number; r: number }
 export class Fx {
   readonly root = new THREE.Group();
   private parts: Particles;
+  private smokeParts: Particles;
   private bolts: THREE.Mesh[] = [];
   private beams: Beam[] = [];
   private waves: Wave[] = [];
@@ -94,7 +96,8 @@ export class Fx {
 
   constructor(pixelRatio: number) {
     this.parts = new Particles(pixelRatio);
-    this.root.add(this.parts.points);
+    this.smokeParts = new Particles(pixelRatio, true);
+    this.root.add(this.parts.points, this.smokeParts.points);
   }
 
   private rand(s: number) {
@@ -135,6 +138,11 @@ export class Fx {
       const a = (i / 40) * Math.PI * 2;
       this.parts.emit(this.tmp.set(x + Math.cos(a) * 2, 0.1, z + Math.sin(a) * 2), this.v.set(0, 3, 0), team, 0.3, 0.9);
     }
+  }
+
+  smoke(x: number, y: number, z: number) {
+    const g = 0.28 + Math.random() * 0.12;
+    this.smokeParts.emit(this.tmp.set(x, y, z), this.v.set((Math.random() - 0.3) * 0.3 + 0.15, 0.45 + Math.random() * 0.3, (Math.random() - 0.5) * 0.3), new THREE.Color(g, g, g * 1.02), 0.55, 3.2, -0.04);
   }
 
   dust(x: number, z: number, c: THREE.Color) {
@@ -185,6 +193,7 @@ export class Fx {
 
   update(dt: number) {
     this.parts.update(dt);
+    this.smokeParts.update(dt);
     this.beams = this.beams.filter((b) => {
       b.t -= dt;
       (b.mesh.material as THREE.MeshBasicMaterial).opacity = Math.max(0, b.t / 0.18);

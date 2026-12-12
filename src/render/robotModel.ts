@@ -1,8 +1,10 @@
 import * as THREE from 'three';
 import type { Design } from '../core/types';
+import { FACTIONS, type FactionId } from '../core/factions';
 import { mergeByMaterial } from './merge';
+import { beamMaterial } from './weather';
 import { teamColor } from './palette';
-import { bellows, coreCanister, hazardCap, head, leg, materials, pauldron, rbox, ribbedTorso, thruster, tor, trackUnit, weapon, cyl, type Mats } from './robotParts';
+import { bellows, coreCanister, digiLeg, factionHead, heavyLeg, materials, pauldron, rbox, ribbedTorso, stiltLeg, thruster, tor, trackUnit, weapon, cyl, type Mats } from './robotParts';
 
 export interface RobotModel {
   root: THREE.Group; // positioned on the ground
@@ -60,8 +62,9 @@ function arm(m: Mats, side: number, w: Design['weapons'][number] | undefined): T
 }
 
 /** Builds a robot from its design. Shared by the battlefield and the assembly-bay preview. */
-export function buildRobotModel(d: Design, side: 0 | 1, id: number): RobotModel {
-  const m = materials(side, id);
+export function buildRobotModel(d: Design, side: 0 | 1, id: number, factionId: FactionId): RobotModel {
+  const faction = FACTIONS[factionId];
+  const m = materials(faction, id);
   const team = teamColor(side);
   const lamp = new THREE.MeshStandardMaterial({ color: 0x000000, emissive: team, emissiveIntensity: 2.6 });
   const root = new THREE.Group();
@@ -75,15 +78,50 @@ export function buildRobotModel(d: Design, side: 0 | 1, id: number): RobotModel 
   root.add(body);
   let deck: number;
 
-  if (d.chassis === 'walker') {
-    bodyStatic.add(new THREE.Mesh(rbox(0.2, 0.1, 0.26, 0.03), m.trim).translateY(0.46));
+  if (d.chassis === 'walker' && faction.legs === 'digi') {
+    // reverse-jointed bird legs
+    const hipY = 0.46;
+    bodyStatic.add(new THREE.Mesh(rbox(0.18, 0.1, 0.26, 0.03), m.trim).translateY(hipY + 0.02));
     for (const s of [-1, 1]) {
-      const l = mergeByMaterial(leg(m));
-      l.position.set(0, 0.44, s * 0.12);
-      body.add(l);
-      legs.push(l);
+      const { g, knee } = digiLeg(m, hipY);
+      g.position.set(0, hipY, s * 0.13);
+      g.userData.knee = knee;
+      g.userData.biped = s;
+      body.add(g);
+      legs.push(g);
     }
     deck = 0.5;
+  } else if (d.chassis === 'walker' && faction.legs === 'biped') {
+    // heavy two-legged mech
+    const hipY = 0.46;
+    bodyStatic.add(new THREE.Mesh(rbox(0.2, 0.11, 0.3, 0.03), m.trim).translateY(hipY + 0.02));
+    for (const s of [-1, 1]) {
+      const { g, knee } = heavyLeg(m, hipY);
+      g.position.set(0, hipY, s * 0.14);
+      g.userData.knee = knee;
+      g.userData.biped = s;
+      body.add(g);
+      legs.push(g);
+    }
+    deck = 0.5;
+  } else if (d.chassis === 'walker') {
+    // enemy: four stilt legs arching over a hull slung low between them
+    const hipY = 0.4;
+    bodyStatic.add(new THREE.Mesh(cyl(0.2, 0.15, 0.12, 20), m.trim).translateY(0.36));
+    bodyStatic.add(new THREE.Mesh(tor(0.2, 0.02), m.steel).rotateX(Math.PI / 2).translateZ(-0.42));
+    for (let i = 0; i < 4; i++) {
+      const yaw = Math.PI / 4 + (i * Math.PI) / 2;
+      const l = mergeByMaterial(stiltLeg(m, hipY));
+      const holder = new THREE.Group();
+      holder.position.set(Math.cos(yaw) * 0.17, hipY, -Math.sin(yaw) * 0.17);
+      holder.rotation.order = 'YZX';
+      holder.rotation.y = yaw;
+      holder.userData.yaw = yaw;
+      holder.add(l);
+      body.add(holder);
+      legs.push(holder);
+    }
+    deck = 0.4;
   } else if (d.chassis === 'tracks') {
     const { mat, tex } = treadMaterial();
     treads.push(tex);
@@ -128,11 +166,21 @@ export function buildRobotModel(d: Design, side: 0 | 1, id: number): RobotModel 
     top.scale.setScalar(0.8);
     upper.add(top);
   }
-  const h = head(m);
-  h.g.position.y = 0.36;
-  h.g.add(hazardCap(m));
-  (h.eye.material as THREE.MeshStandardMaterial).emissive.set(side === 0 ? 0xbfffa0 : 0xff4020);
-  upper.add(h.g);
+  const hg = factionHead(faction.head, m, side === 0 ? 0xbfffa0 : 0xff4020);
+  hg.position.y = 0.36;
+  upper.add(hg);
+  // twin headlamps; their beams appear in fog
+  const lampMat = new THREE.MeshStandardMaterial({ color: 0x000000, emissive: 0xfff1c8, emissiveIntensity: 4 });
+  const beamGeo = new THREE.ConeGeometry(0.22, 1.6, 12, 1, true).rotateZ(Math.PI / 2).translate(0.8, 0, 0);
+  for (const z of [-0.07, 0.07]) {
+    const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.025, 8, 6), lampMat);
+    lamp.position.set(0.16, 0.36 + 0.03, z);
+    turret.add(lamp);
+    const beam = new THREE.Mesh(beamGeo, beamMaterial);
+    beam.position.set(0.17, 0.39, z);
+    beam.rotation.z = -0.25;
+    turret.add(beam);
+  }
   if (d.circuit) {
     const dish = new THREE.Mesh(new THREE.SphereGeometry(0.06, 14, 6, 0, Math.PI * 2, 0, Math.PI / 3), m.steel);
     dish.rotation.z = Math.PI / 2.5;
@@ -155,10 +203,29 @@ export function buildRobotModel(d: Design, side: 0 | 1, id: number): RobotModel 
 export function animateRobot(rm: RobotModel, t: number, speed: number, phase: number, moved: number) {
   const k = Math.min(1, speed);
   if (rm.legs.length) {
-    rm.legs[0].rotation.z = Math.sin(phase) * 0.5 * k;
-    rm.legs[1].rotation.z = -Math.sin(phase) * 0.5 * k;
-    rm.body.position.y = Math.abs(Math.cos(phase)) * 0.025 * k;
+    if (rm.legs[0].userData.biped) {
+      // heavy biped stride: thighs swing, the lifting leg bends at the knee
+      rm.legs.forEach((l, i) => {
+        const ph = phase * 0.6 + i * Math.PI;
+        l.rotation.z = Math.sin(ph) * 0.38 * k;
+        (l.userData.knee as THREE.Object3D).rotation.z = -Math.max(0, Math.cos(ph)) * 0.6 * k;
+      });
+      rm.body.position.y = -Math.abs(Math.sin(phase * 0.6)) * 0.03 * k;
+      rm.turret.rotation.x = Math.sin(phase * 0.6) * 0.03 * k; // weight shifting side to side
+      return finishAnim(rm, t, moved, phase);
+    }
+    // diagonal pairs step together: legs 0+2, then 1+3
+    rm.legs.forEach((l, i) => {
+      const ph = phase * 0.7 + (i % 2) * Math.PI;
+      l.rotation.y = l.userData.yaw + Math.sin(ph) * 0.22 * k;
+      l.rotation.z = Math.max(0, Math.cos(ph)) * 0.2 * k; // lift the swinging foot
+    });
+    rm.body.position.y = Math.abs(Math.sin(phase * 0.7)) * 0.02 * k;
   }
+  finishAnim(rm, t, moved, phase);
+}
+
+function finishAnim(rm: RobotModel, t: number, moved: number, phase: number) {
   for (const tex of rm.treads) tex.offset.y -= moved * 2.5;
   if (rm.flames.length) {
     rm.body.position.y = 0.08 + Math.sin(t * 3 + phase) * 0.03;

@@ -3,6 +3,9 @@ import type { Robot, SimEvent, Structure } from '../core/types';
 import type { World } from '../sim/world';
 import type { CameraRig } from './cameraRig';
 import { Decor } from './decor';
+import { buildSky } from './sky';
+import { Weather } from './weather';
+import { buildVegetation } from './vegetation';
 import { Fx } from './fx';
 import { Heightfield } from './heightfield';
 import { teamColor } from './palette';
@@ -24,6 +27,8 @@ export class WorldView {
   selectedStructure = -1;
   private marker: THREE.Mesh;
   private decor: Decor;
+  private sky: THREE.Mesh;
+  private weather: Weather;
   private markerT = 0;
 
   constructor(private w: World, private stage: Stage, private rig: CameraRig) {
@@ -33,9 +38,14 @@ export class WorldView {
     this.root.add(buildTerrain(m, this.hf, this.territory.tex, this.time));
     this.root.add(buildRift(m, this.time));
     this.root.add(buildProps(m, this.hf));
+    this.root.add(buildVegetation(m, this.hf, this.time));
+    this.sky = buildSky(this.time);
+    this.root.add(this.sky);
+    this.weather = new Weather(stage.scene, m.w, m.h, this.time);
+    this.root.add(this.weather.mist);
     this.decor = new Decor(m, this.hf);
     this.root.add(this.decor.root);
-    const under = new THREE.Mesh(new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x5a4a32 }));
+    const under = new THREE.Mesh(new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x4a4a38 }));
     under.position.set(m.w / 2, -2, m.h / 2);
     this.root.add(under);
     for (const s of m.structures) {
@@ -106,7 +116,7 @@ export class WorldView {
       seen.add(r.id);
       let v = this.units.get(r.id);
       if (!v) {
-        v = buildUnit(r);
+        v = buildUnit(r, this.w.factions[r.side]);
         this.units.set(r.id, v);
         this.root.add(v.group);
       }
@@ -130,6 +140,8 @@ export class WorldView {
     this.fx.syncProjectiles(this.w.projectiles, alpha, (x, z) => this.hf.ground(x, z));
     this.fx.update(dt);
     this.decor.update(t, dt);
+    this.weather.update(dt, 0.011);
+    this.smoke(dt);
     if (this.markerT > 0) {
       this.markerT -= dt;
       this.marker.scale.setScalar(1 + (0.8 - this.markerT) * 1.5);
@@ -137,6 +149,22 @@ export class WorldView {
       this.marker.visible = this.markerT > 0;
     }
     this.stage.followSun(this.rig.target.x, this.rig.target.z);
+    this.sky.position.copy(this.stage.camera.position);
+  }
+
+  /** Diesel exhaust from walkers and crawlers, chimney smoke from owned factories. */
+  private smokeT = 0;
+  private smoke(dt: number) {
+    this.smokeT -= dt;
+    if (this.smokeT > 0) return;
+    this.smokeT = 0.12;
+    for (const v of this.units.values()) {
+      if (v.model.flames.length || Math.random() > 0.35) continue;
+      const p = v.group.position;
+      this.fx.smoke(p.x - Math.cos(-v.model.body.rotation.y) * 0.25, p.y + 1.15, p.z - Math.sin(-v.model.body.rotation.y) * 0.25);
+    }
+    for (const c of this.decor.chimneys) if (Math.random() < 0.3) this.fx.smoke(c.x, c.y, c.z);
+    for (const s of this.w.structures) if (s.kind === 'factory' && s.owner !== -1 && Math.random() < 0.5) this.fx.smoke(s.tx + 0.88, 1.35, s.ty + 0.12);
   }
 
   /** Screen-space pick: nearest robot within 34px, else structure within its footprint. */

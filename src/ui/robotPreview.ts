@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { FactionId } from '../core/factions';
 import type { Design } from '../core/types';
 import { animateRobot, buildRobotModel, type RobotModel } from '../render/robotModel';
 
@@ -39,12 +40,12 @@ class Preview {
     this.scene.add(key, rim, floor);
   }
 
-  show(d: Design) {
-    const key = JSON.stringify(d);
+  show(d: Design, faction: FactionId) {
+    const key = JSON.stringify(d) + faction;
     if (key === this.key) return;
     this.key = key;
     if (this.model) this.scene.remove(this.model.root);
-    this.model = buildRobotModel(d, 0, 7);
+    this.model = buildRobotModel(d, 0, 7, faction);
     this.scene.add(this.model.root);
   }
 
@@ -62,7 +63,7 @@ class Preview {
     this.t += dt;
     this.model.root.rotation.y = this.t * 0.6;
     this.model.turret.rotation.y = Math.sin(this.t * 0.9) * 0.4;
-    animateRobot(this.model, this.t, 0, this.t * 3, 0);
+    animateRobot(this.model, this.t, 0.8, this.t * 4, 0.01); // shows the gait
     const prevTarget = renderer.getRenderTarget();
     renderer.setRenderTarget(this.rt);
     renderer.render(this.scene, this.cam);

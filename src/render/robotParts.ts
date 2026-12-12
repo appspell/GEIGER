@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import type { Faction } from '../core/factions';
 import { wornPaint } from './pbr';
 
 // Original retro-industrial robot parts: weathered enamel hulls, hydraulics,
@@ -39,12 +40,11 @@ const shared = {
   glass: new THREE.MeshStandardMaterial({ color: 0x0b1210, roughness: 0.04, metalness: 0.2, envMapIntensity: 2 }),
 };
 
-export function materials(side: 0 | 1, id: number): Mats {
-  // player: chipped industrial yellow; enemy: grimy olive gunmetal
-  const paint = side === 0 ? '#c9a227' : '#5b6450';
-  const trim = side === 0 ? '#4a4438' : '#3a3d33';
+export function materials(f: Faction, id: number): Mats {
+  const paint = f.paint;
+  const trim = f.trim;
   return {
-    paint: wornPaint('hull', paint, { rust: 0.45, panels: 3, stencil: `${side === 0 ? 'U' : 'R'}-${(id % 89) + 10}`, seed: id % 4 }),
+    paint: wornPaint('hull', paint, { rust: f.id === 'kettle' ? 0.8 : 0.45, panels: 3, stencil: `${f.name[0]}-${(id % 89) + 10}`, seed: id % 4 }),
     trim: wornPaint('trim', trim, { rust: 0.7, panels: 2, seed: 7 }),
     hazard: wornPaint('haz', '#3a332b', { rust: 0.3, stripes: true, seed: 3 }),
     ...shared,
@@ -227,4 +227,125 @@ export function pauldron(m: Mats): THREE.Group {
 export function hazardCap(m: Mats): THREE.Mesh {
   const c = mesh(G('cap', () => new THREE.ConeGeometry(0.09, 0.08, 20, 1, true)), m.hazard, 0, 0.17, 0);
   return c;
+}
+
+const strut = (a: THREE.Vector3, b: THREE.Vector3, r: number, mat: THREE.Material) => {
+  const len = a.distanceTo(b);
+  const o = new THREE.Mesh(G(`strut${r},${len.toFixed(3)}`, () => new THREE.CylinderGeometry(r, r * 1.15, len, 8)), mat);
+  o.position.copy(a).add(b).multiplyScalar(0.5);
+  o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize());
+  return o;
+};
+
+/**
+ * Long stilt leg for the four-legged walker, pointing along +x from the hip:
+ * a riveted girder arching up to a knee above the hull, then a shin plunging
+ * to a broad foot pad. `hipY` is the hip height above the ground.
+ */
+export function stiltLeg(m: Mats, hipY: number): THREE.Group {
+  const g = new THREE.Group();
+  const hip = new THREE.Vector3(0, 0, 0);
+  const knee = new THREE.Vector3(0.24, 0.26, 0);
+  const ankle = new THREE.Vector3(0.38, -hipY + 0.07, 0);
+  g.add(mesh(sph(0.05, 12, 8), m.dark));
+  g.add(strut(hip, knee, 0.032, m.trim));
+  g.add(strut(hip.clone().add(new THREE.Vector3(0.02, -0.05, 0)), knee.clone().add(new THREE.Vector3(0.02, -0.06, 0)), 0.012, m.steel)); // piston
+  g.add(mesh(sph(0.045, 12, 8), m.steel, knee.x, knee.y, knee.z));
+  g.add(mesh(cyl(0.05, 0.05, 0.07, 12), m.dark, knee.x, knee.y, knee.z).rotateX(Math.PI / 2));
+  g.add(strut(knee, ankle, 0.026, m.paint));
+  // rusty collars along the shin
+  for (const t of [0.3, 0.6]) {
+    const p = knee.clone().lerp(ankle, t);
+    const c = mesh(cyl(0.034, 0.034, 0.03, 10), m.trim, p.x, p.y, p.z);
+    c.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), ankle.clone().sub(knee).normalize());
+    g.add(c);
+  }
+  g.add(mesh(sph(0.03, 10, 6), m.dark, ankle.x, ankle.y, ankle.z));
+  g.add(mesh(cyl(0.07, 0.085, 0.04, 14), m.dark, ankle.x + 0.01, -hipY + 0.02, 0)); // foot pad
+  return g;
+}
+
+/**
+ * Heavy two-legged mech leg along -y from the hip. Returns the leg and its
+ * knee pivot so the walk cycle can bend it.
+ */
+export function heavyLeg(m: Mats, hipY: number): { g: THREE.Group; knee: THREE.Group } {
+  const g = new THREE.Group();
+  const thighLen = hipY * 0.5;
+  g.add(mesh(rbox(0.12, 0.1, 0.12, 0.025), m.dark)); // hip actuator
+  const thigh = mesh(rbox(0.11, thighLen, 0.12, 0.03), m.paint, 0.02, -thighLen / 2, 0);
+  g.add(thigh);
+  g.add(strut(new THREE.Vector3(-0.05, -0.03, 0.05), new THREE.Vector3(-0.04, -thighLen + 0.02, 0.05), 0.013, m.steel)); // piston
+  bolts(g, m, [[0.08, -thighLen * 0.3, 0.05], [0.08, -thighLen * 0.6, 0.05], [0.08, -thighLen * 0.3, -0.05], [0.08, -thighLen * 0.6, -0.05]]);
+  const knee = new THREE.Group();
+  knee.position.set(0.02, -thighLen, 0);
+  const housing = mesh(cyl(0.065, 0.065, 0.15, 16), m.trim);
+  housing.rotation.x = Math.PI / 2;
+  knee.add(housing, mesh(tor(0.066, 0.01), m.steel, 0, 0, 0.075), mesh(tor(0.066, 0.01), m.steel, 0, 0, -0.075));
+  const shinLen = hipY - thighLen - 0.05;
+  knee.add(mesh(rbox(0.1, shinLen, 0.11, 0.025), m.trim, -0.015, -shinLen / 2, 0));
+  knee.add(mesh(rbox(0.06, shinLen * 0.7, 0.115, 0.01), m.hazard, 0.04, -shinLen / 2, 0)); // shin guard
+  // wide stomping foot with two toes and a heel spur
+  const foot = new THREE.Group();
+  foot.position.set(-0.015, -shinLen, 0);
+  foot.add(mesh(rbox(0.12, 0.05, 0.16, 0.015), m.dark, 0.02, -0.02, 0));
+  for (const z of [-0.045, 0.045]) foot.add(mesh(rbox(0.09, 0.035, 0.05, 0.012), m.steel, 0.1, -0.03, z));
+  foot.add(mesh(rbox(0.05, 0.03, 0.06, 0.01), m.steel, -0.07, -0.03, 0));
+  knee.add(foot);
+  g.add(knee);
+  return { g, knee };
+}
+
+/** Reverse-jointed ("bird") leg along -y from the hip, knee pivot returned for the gait. */
+export function digiLeg(m: Mats, hipY: number): { g: THREE.Group; knee: THREE.Group } {
+  const g = new THREE.Group();
+  g.add(mesh(sph(0.055, 12, 8), m.dark));
+  const knee = new THREE.Group();
+  const kneePos = new THREE.Vector3(0.12, -hipY * 0.42, 0); // thigh juts forward
+  g.add(strut(new THREE.Vector3(), kneePos, 0.035, m.paint));
+  g.add(strut(new THREE.Vector3(-0.03, -0.02, 0.045), kneePos.clone().add(new THREE.Vector3(-0.02, 0.02, 0.045)), 0.011, m.steel));
+  knee.position.copy(kneePos);
+  knee.add(mesh(sph(0.045, 12, 8), m.trim));
+  const ankle = new THREE.Vector3(-0.16, -hipY * 0.38, 0); // shin sweeps back
+  knee.add(strut(new THREE.Vector3(), ankle, 0.028, m.trim));
+  const foot = new THREE.Vector3(ankle.x + 0.06, -hipY + 0.04 - kneePos.y * 0 - (-hipY * 0.42) - 0.0, 0);
+  foot.y = -(hipY - hipY * 0.42) + 0.03;
+  knee.add(strut(ankle, foot, 0.022, m.dark));
+  for (const a of [-0.5, 0, 0.5]) {
+    const toe = mesh(rbox(0.11, 0.025, 0.03, 0.008), m.steel, foot.x + Math.cos(a) * 0.05, foot.y - 0.01, Math.sin(a) * 0.05);
+    toe.rotation.y = -a;
+    knee.add(toe);
+  }
+  g.add(knee);
+  return { g, knee };
+}
+
+/** Faction heads; eye/visor faces +x. Returns the group (with the glowing parts inside). */
+export function factionHead(kind: Faction['head'], m: Mats, eyeColor: number): THREE.Group {
+  if (kind === 'dome') {
+    const h = head(m);
+    (h.eye.material as THREE.MeshStandardMaterial).emissive.set(eyeColor);
+    h.g.add(hazardCap(m));
+    return h.g;
+  }
+  const g = new THREE.Group();
+  const glow = new THREE.MeshStandardMaterial({ color: 0x000000, emissive: eyeColor, emissiveIntensity: 3 });
+  if (kind === 'visor') {
+    g.add(mesh(rbox(0.22, 0.13, 0.2, 0.04), m.paint, 0, 0.07, 0));
+    g.add(mesh(rbox(0.02, 0.025, 0.16, 0.01), glow, 0.11, 0.08, 0)); // slit visor
+    g.add(mesh(rbox(0.24, 0.025, 0.22, 0.01), m.trim, 0, 0.13, 0));
+    g.add(mesh(cyl(0.006, 0.006, 0.2, 6), m.steel, -0.06, 0.24, -0.06));
+  } else {
+    g.add(mesh(cyl(0.09, 0.1, 0.06, 16), m.dark));
+    g.add(mesh(sph(0.11, 18, 12, Math.PI / 2), m.paint, 0, 0.03, 0));
+    for (const z of [-0.04, 0.04]) {
+      const e = mesh(sph(0.028, 10, 8), glow, 0.1, 0.07, z);
+      g.add(e, mesh(tor(0.03, 0.008), m.steel, 0.1, 0.07, z).rotateY(Math.PI / 2));
+    }
+    // periscope stack
+    g.add(mesh(cyl(0.022, 0.022, 0.22, 10), m.trim, -0.03, 0.22, 0));
+    g.add(mesh(rbox(0.08, 0.04, 0.045, 0.01), m.trim, 0.0, 0.34, 0));
+    g.add(mesh(rbox(0.01, 0.025, 0.03, 0.004), glow, 0.04, 0.34, 0));
+  }
+  return g;
 }

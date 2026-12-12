@@ -143,3 +143,77 @@ export function balloon(): THREE.Group {
   g.traverse((o) => ((o as THREE.Mesh).castShadow = true));
   return g;
 }
+
+const log = new THREE.MeshStandardMaterial({ color: 0x5b4632, roughness: 0.95 });
+const roofMat = new THREE.MeshStandardMaterial({ color: 0x4a4238, roughness: 1 });
+
+/** Log cabin with a gable roof and a stone chimney. Returns the chimney top in local space. */
+export function logCabin(): { g: THREE.Group; chimney: THREE.Vector3 } {
+  const g = new THREE.Group();
+  const W = 0.9;
+  const D = 0.7;
+  for (let i = 0; i < 6; i++) {
+    const y = 0.05 + i * 0.085;
+    for (const z of [-D / 2, D / 2]) {
+      const l = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, W + 0.12, 6).rotateZ(Math.PI / 2), log);
+      l.position.set(0, y, z);
+      g.add(l);
+    }
+    for (const x of [-W / 2, W / 2]) {
+      const l = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, D + 0.12, 6).rotateX(Math.PI / 2), log);
+      l.position.set(x, y + 0.04, 0);
+      g.add(l);
+    }
+  }
+  const roof = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.62, 0.42, 4, 1).rotateY(Math.PI / 4).scale(1.05, 1, 0.8), roofMat);
+  roof.position.y = 0.76;
+  g.add(roof, box(0.18, 0.3, 0.04, M.rubber, 0.1, 0.17, D / 2 + 0.03));
+  const chimney = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.5, 0.12), M.concrete());
+  chimney.position.set(-0.25, 0.85, 0);
+  g.add(chimney);
+  return { g: mergeByMaterial(g), chimney: new THREE.Vector3(-0.25, 1.12, 0) };
+}
+
+/** Hay-drying rack: a teepee of poles. */
+export function dryingRack(): THREE.Group {
+  const g = new THREE.Group();
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2;
+    g.add(beam(new THREE.Vector3(Math.cos(a) * 0.25, 0, Math.sin(a) * 0.25), new THREE.Vector3(Math.cos(a) * 0.02, 0.85, Math.sin(a) * 0.02), 0.012, log));
+  }
+  for (const y of [0.25, 0.5]) g.add(new THREE.Mesh(new THREE.TorusGeometry(0.25 * (1 - y / 0.85), 0.008, 4, 12).rotateX(Math.PI / 2).translate(0, y, 0), log));
+  return mergeByMaterial(g);
+}
+
+/** Grazing cow (pivot at the feet, facing +x). Returns the head for the grazing bob. */
+export function cow(spotted: boolean): { g: THREE.Group; head: THREE.Object3D } {
+  const g = new THREE.Group();
+  const hide = new THREE.MeshStandardMaterial({ color: spotted ? 0xe8e4dc : 0x8a4a28, roughness: 0.9 });
+  const dark = new THREE.MeshStandardMaterial({ color: spotted ? 0x1c1a18 : 0x5a2e18, roughness: 0.9 });
+  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.11, 0.22, 4, 10).rotateZ(Math.PI / 2), hide);
+  body.position.y = 0.26;
+  g.add(body);
+  if (spotted) for (const [x, z] of [[0.05, 0.1], [-0.12, -0.09], [0.12, -0.1]]) g.add(new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6).scale(1, 0.7, 0.3), dark).translateX(x).translateY(0.29).translateZ(z));
+  for (const [x, z] of [[0.13, 0.06], [0.13, -0.06], [-0.13, 0.06], [-0.13, -0.06]]) g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.02, 0.18, 6), dark).translateX(x).translateY(0.09).translateZ(z));
+  const head = new THREE.Group();
+  head.position.set(0.22, 0.3, 0);
+  head.add(new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.09, 0.08), hide).translateX(0.06));
+  for (const z of [-0.05, 0.05]) head.add(new THREE.Mesh(new THREE.ConeGeometry(0.01, 0.05, 4), M.canvas).translateY(0.06).translateZ(z));
+  g.add(head);
+  g.traverse((o) => ((o as THREE.Mesh).castShadow = true));
+  return { g, head };
+}
+
+/** Distant blue hills: a ring of low, broad mounds far beyond the field. */
+export function distantHills(cx: number, cz: number, r: number, rnd: () => number): THREE.InstancedMesh {
+  const n = 28;
+  const im = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x55625c, roughness: 1, flatShading: true }), n);
+  const m = new THREE.Matrix4();
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2 + rnd() * 0.2;
+    const d = r * (1 + rnd() * 0.35);
+    m.compose(new THREE.Vector3(cx + Math.cos(a) * d, 0, cz + Math.sin(a) * d), new THREE.Quaternion(), new THREE.Vector3(14 + rnd() * 16, 4 + rnd() * 7, 10 + rnd() * 10));
+    im.setMatrixAt(i, m);
+  }
+  return im;
+}

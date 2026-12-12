@@ -1,6 +1,7 @@
 import { PART_LABELS, TICK, designName } from './core/config';
 import type { Robot, SimEvent, Structure } from './core/types';
 import { radio } from './audio/radio';
+import { drawFactions, FACTIONS } from './core/factions';
 import { generateMap } from './map/generate';
 import { nearestPassable } from './map/grid';
 import type { CameraRig, TapInfo } from './render/cameraRig';
@@ -33,6 +34,7 @@ export class Game {
   constructor(readonly opts: StartOptions, private stage: Stage, private rig: CameraRig, private ui: HTMLElement) {
     const map = generateMap(opts.seed);
     this.world = new World(map, opts.seed);
+    this.world.factions = drawFactions(Math.random);
     this.ai = new Commander(this.world, 1, opts.level);
     rig.setBounds(map.w, map.h);
     this.view = new WorldView(this.world, stage, rig);
@@ -43,7 +45,10 @@ export class Game {
     rig.onTap = (t) => this.tap(t);
     this.hud = new Hud(this.world, this.ai.director, () => this.onPause(), () => this.selectAll(), (x, z) => rig.target.set(x, 0, z));
     ui.append(this.hud.root);
-    this.hud.toast('Tap your base to build your first robot', 'good');
+    const [me, foe] = this.world.factions.map((f) => FACTIONS[f]);
+    this.hud.toast(`You command the ${me.name}. ${me.motto}`, 'good');
+    setTimeout(() => this.hud.toast(`Enemy: ${foe.name}`, 'bad'), 1800);
+    setTimeout(() => this.hud.toast('Tap your base to build your first robot', 'good'), 3600);
   }
 
   dispose() {

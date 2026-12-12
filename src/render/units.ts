@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { FactionId } from '../core/factions';
 import type { Robot } from '../core/types';
 import { teamColor } from './palette';
 import { animateRobot, buildRobotModel, type RobotModel } from './robotModel';
@@ -18,8 +19,8 @@ export interface UnitView {
 const selectMat = new THREE.MeshBasicMaterial({ color: 0xfff0b0, transparent: true, opacity: 0.9, depthWrite: false });
 const hpBg = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.6, depthTest: false });
 
-export function buildUnit(r: Robot): UnitView {
-  const model = buildRobotModel(r.design, r.side, r.id);
+export function buildUnit(r: Robot, faction: FactionId): UnitView {
+  const model = buildRobotModel(r.design, r.side, r.id, faction);
   const g = model.root;
   const select = new THREE.Mesh(new THREE.RingGeometry(0.34, 0.4, 32).rotateX(-Math.PI / 2), selectMat);
   select.position.y = 0.04;

@@ -27,9 +27,9 @@ export function desertEnvironment(renderer: THREE.WebGLRenderer): THREE.Texture 
       fragmentShader: `varying vec3 vD;
         void main(){
           float y = vD.y;
-          vec3 ground = vec3(0.35, 0.22, 0.12);
-          vec3 horizon = vec3(0.92, 0.88, 0.62);
-          vec3 zenith = vec3(0.55, 0.66, 0.55);
+          vec3 ground = vec3(0.25, 0.24, 0.16);
+          vec3 horizon = vec3(0.8, 0.82, 0.78);
+          vec3 zenith = vec3(0.45, 0.52, 0.56);
           vec3 c = y < 0.0 ? mix(horizon * 0.8, ground, smoothstep(0.0, -0.4, y)) : mix(horizon, zenith, smoothstep(0.0, 0.6, y));
           vec3 sunDir = normalize(vec3(0.75, 0.45, 0.45));
           float s = max(dot(vD, sunDir), 0.0);
