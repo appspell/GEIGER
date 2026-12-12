@@ -51,7 +51,7 @@ export class Stage {
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.0;
     this.scene.background = new THREE.Color(0x8f9470);
-    this.scene.fog = new THREE.FogExp2(0x8c8a66, 0.018);
+    this.scene.fog = new THREE.FogExp2(0x9a9470, 0.0085);
     this.camera = new THREE.PerspectiveCamera(42, 1, 0.5, 300);
 
     const env = desertEnvironment(this.renderer);

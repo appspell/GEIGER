@@ -65,7 +65,7 @@ export function buildRobotModel(d: Design, side: 0 | 1, id: number): RobotModel 
   const team = teamColor(side);
   const lamp = new THREE.MeshStandardMaterial({ color: 0x000000, emissive: team, emissiveIntensity: 2.6 });
   const root = new THREE.Group();
-  root.scale.setScalar(1.25);
+  root.scale.setScalar(1.5);
   const body = new THREE.Group();
   const turret = new THREE.Group();
   const legs: THREE.Object3D[] = [];
