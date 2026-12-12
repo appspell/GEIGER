@@ -42,9 +42,9 @@ func build_all() -> void:
 		if s.kind == "base":
 			flag_mat = ShaderMaterial.new()
 			flag_mat.shader = load("res://shaders/flag.gdshader")
-			Buildings.hq(n, light, flag_mat)
+			Buildings.hq(n, light, flag_mat, _faction_for(s))
 		else:
-			win = Buildings.factory(n, light, s.ftype)
+			win = Buildings.factory(n, light, s.ftype, _faction_for(s))
 			Buildings.smoke(n, Vector3(-0.55, 2.4, -0.42), EnvBuilder.is_mobile())
 		_items[s.id] = {"ring": ring, "light": light, "owner": 99, "sign": sign, "s": s, "win": win, "flag": flag_mat}
 
@@ -65,3 +65,19 @@ func sync(t: float) -> void:
 			it.ring.albedo_color = Color(TEAM[s.owner].lerp(TEAM[s.cap_side], s.progress), 0.7)
 		if it.flag:
 			it.flag.set_shader_parameter("time_s", t)
+
+
+## Architecture belongs to the birthplace, ownership is shown by lights/flags.
+## A captured factory must not change its physical geometry mid-animation.
+func _faction_for(s: GData.Struct) -> String:
+	if s.home >= 0:
+		return world.factions[s.home]
+	var seasons := Seasons.new()
+	var list := Factions.quadrant_seasons(world.factions[0], world.factions[1])
+	seasons.corner = Vector4(Factions.SEASONS.find(list[0]), Factions.SEASONS.find(list[1]), Factions.SEASONS.find(list[2]), Factions.SEASONS.find(list[3]))
+	seasons.size = Vector2(world.map.w, world.map.h)
+	var season: String = Factions.SEASONS[seasons.dominant(s.center())]
+	for id in Factions.IDS:
+		if Factions.get_data(id).season == season:
+			return id
+	return "ironmark"

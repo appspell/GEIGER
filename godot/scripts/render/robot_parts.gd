@@ -4,71 +4,14 @@ extends RefCounted
 ## Every robot is assembled from these, then merged per material for speed.
 
 static var _mat_cache := {}
-static var _grime: NoiseTexture2D
-static var _bumps: NoiseTexture2D
 
 
-static func _noise_tex(freq: float, normal: bool, seed: int) -> NoiseTexture2D:
-	var n := FastNoiseLite.new()
-	n.seed = seed
-	n.frequency = freq
-	n.fractal_octaves = 5
-	var t := NoiseTexture2D.new()
-	t.width = 256
-	t.height = 256
-	t.seamless = true
-	t.noise = n
-	t.as_normal_map = normal
-	t.bump_strength = 6.0
-	return t
-
-
-## Worn paint: base colour broken up by rust and grime, dented normals.
 static func paint(color: Color, rust := 0.45) -> StandardMaterial3D:
-	var key := "p%s%.2f" % [color.to_html(), rust]
-	if _mat_cache.has(key):
-		return _mat_cache[key]
-	if _grime == null:
-		_grime = _noise_tex(0.02, false, 3)
-		_bumps = _noise_tex(0.06, true, 5)
-	var m := StandardMaterial3D.new()
-	var ramp := Gradient.new()
-	ramp.set_color(0, Color("#5a2c12")) # rust
-	ramp.set_color(1, color)
-	ramp.add_point(clampf(0.45 - rust * 0.3, 0.05, 0.6), Color("#7a4020"))
-	ramp.add_point(clampf(0.55 - rust * 0.25, 0.1, 0.7), color.darkened(0.15))
-	var tex := NoiseTexture2D.new()
-	tex.width = 256
-	tex.height = 256
-	tex.seamless = true
-	var n := FastNoiseLite.new()
-	n.seed = int(color.r * 97 + color.g * 31)
-	n.frequency = 0.03
-	n.fractal_octaves = 5
-	tex.noise = n
-	tex.color_ramp = ramp
-	m.albedo_texture = tex
-	m.roughness = 0.62
-	m.metallic = 0.45
-	m.normal_enabled = true
-	m.normal_texture = _bumps
-	m.normal_scale = 0.6
-	m.uv1_triplanar = true
-	m.uv1_scale = Vector3(2, 2, 2)
-	_mat_cache[key] = m
-	return m
+	return SurfaceLibrary.material("paint", color, 0.9, 0.25, 2.0, 0.25 + rust * 0.25)
 
 
 static func metal(color: Color, rough := 0.35) -> StandardMaterial3D:
-	var key := "m%s%.2f" % [color.to_html(), rough]
-	if _mat_cache.has(key):
-		return _mat_cache[key]
-	var m := StandardMaterial3D.new()
-	m.albedo_color = color
-	m.metallic = 0.95
-	m.roughness = rough
-	_mat_cache[key] = m
-	return m
+	return SurfaceLibrary.material("steel", color, minf(1.0, rough + 0.4), 0.85, 2.0, 0.22)
 
 
 static func glow(color: Color, energy := 3.0) -> StandardMaterial3D:
@@ -85,7 +28,7 @@ static func glow(color: Color, energy := 3.0) -> StandardMaterial3D:
 
 
 static func rubber() -> StandardMaterial3D:
-	return metal(Color("#1b1916"), 0.9)
+	return SurfaceLibrary.material("rubber", Color.WHITE, 1.0, 0.0, 2.0, 0.45)
 
 
 ## --- primitive helpers: return a MeshInstance3D placed in the parent's space ---
@@ -111,8 +54,8 @@ static func sphere(parent: Node3D, r: float, mat: Material, pos := Vector3.ZERO,
 	m.radius = r
 	m.height = r * 2.0
 	m.is_hemisphere = half
-	m.radial_segments = 18
-	m.rings = 10
+	m.radial_segments = 12
+	m.rings = 6
 	var mi := _add(parent, m, mat, pos, Vector3.ZERO)
 	mi.scale = scl
 	return mi
@@ -122,8 +65,8 @@ static func torus(parent: Node3D, r: float, t: float, mat: Material, pos := Vect
 	var m := TorusMesh.new()
 	m.inner_radius = r - t
 	m.outer_radius = r + t
-	m.rings = 24
-	m.ring_segments = 8
+	m.rings = 16
+	m.ring_segments = 6
 	return _add(parent, m, mat, pos, rot)
 
 
@@ -161,7 +104,79 @@ static func strut(parent: Node3D, a: Vector3, b: Vector3, r: float, mat: Materia
 
 static func bolts(parent: Node3D, mat: Material, pts: Array) -> void:
 	for p in pts:
-		sphere(parent, 0.014, mat, p)
+		cyl(parent, 0.014, 0.014, 0.009, mat, p, Vector3(0, 0, -PI / 2), 6)
+
+
+## A clipped-corner armour plate: bevels catch light without subdivision.
+static func armor(parent: Node3D, size: Vector3, mat: Material, pos := Vector3.ZERO, rot := Vector3.ZERO, bevel := 0.025) -> MeshInstance3D:
+	var half := size * 0.5
+	var b := minf(bevel, minf(half.x, minf(half.y, half.z)) * 0.4)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# Six inset faces, twelve edge strips and eight corner triangles.
+	for axis in 3:
+		var u := (axis + 1) % 3
+		var v := (axis + 2) % 3
+		for sign_v in [-1.0, 1.0]:
+			var points: Array[Vector3] = []
+			for corner in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+				var p := Vector3.ZERO
+				p[axis] = half[axis] * sign_v
+				p[u] = (half[u] - b) * corner.x
+				p[v] = (half[v] - b) * corner.y
+				points.append(p)
+			_face(st, points)
+		for a in [-1.0, 1.0]:
+			for c in [-1.0, 1.0]:
+				var points: Array[Vector3] = []
+				for q in [Vector2(-1, 0), Vector2(1, 0), Vector2(1, 1), Vector2(-1, 1)]:
+					var p := Vector3.ZERO
+					p[axis] = q.x * (half[axis] - b)
+					p[u] = a * (half[u] - (b if q.y == 1 else 0.0))
+					p[v] = c * (half[v] - (b if q.y == 0 else 0.0))
+					points.append(p)
+				_face(st, points)
+	for x in [-1.0, 1.0]:
+		for y in [-1.0, 1.0]:
+			for z in [-1.0, 1.0]:
+				var p := Vector3(x, y, z) * (half - Vector3.ONE * b)
+				_face(st, [p + Vector3(x * b, 0, 0), p + Vector3(0, y * b, 0), p + Vector3(0, 0, z * b)])
+	st.generate_tangents()
+	return _add(parent, st.commit(), mat, pos, rot)
+
+
+static func _face(st: SurfaceTool, points: Array) -> void:
+	var n: Vector3 = (points[1] - points[0]).cross(points[2] - points[0]).normalized()
+	var center := Vector3.ZERO
+	for p in points:
+		center += p
+	# Godot fronts use clockwise winding; store explicit outward normals.
+	if n.dot(center) > 0:
+		points.reverse()
+	else:
+		n = -n
+	for i in range(1, points.size() - 1):
+		for p in [points[0], points[i], points[i + 1]]:
+			st.set_normal(n)
+			var uv := Vector2(p.x, -p.z)
+			if absf(n.x) > 0.5:
+				uv = Vector2(p.z, -p.y)
+			elif absf(n.z) > 0.5:
+				uv = Vector2(p.x, -p.y)
+			st.set_uv(uv)
+			st.add_vertex(p)
+
+
+## Hydraulic ram: polished piston enters a separate outer sleeve.
+static func piston(parent: Node3D, a: Vector3, b: Vector3, r: float, shell: Material, rod: Material) -> void:
+	strut(parent, a, a.lerp(b, 0.6), r, shell)
+	strut(parent, a.lerp(b, 0.5), b, r * 0.52, rod)
+
+
+## Low segment hose routed through explicit control points.
+static func hose(parent: Node3D, points: Array, r: float, mat: Material) -> void:
+	for i in range(points.size() - 1):
+		strut(parent, points[i], points[i + 1], r, mat)
 
 
 static func _add(parent: Node3D, mesh: Mesh, mat: Material, pos: Vector3, rot: Vector3) -> MeshInstance3D:

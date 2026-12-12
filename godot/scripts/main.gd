@@ -31,6 +31,9 @@ func _ready() -> void:
 		elif a.begins_with("--shot-after="):
 			_shot_after = float(a.substr(13))
 	var seed := randi() % 999999 + 1
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--seed="):
+			seed = int(a.substr(7))
 	start_match(seed, "adaptive")
 
 

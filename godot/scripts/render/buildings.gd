@@ -33,22 +33,9 @@ static func prism(parent: Node3D, w: float, d: float, h: float, mat: Material, p
 	st.generate_normals()
 	var mi := MeshInstance3D.new()
 	mi.mesh = st.commit()
-	mi.material_override = _two_sided(mat)
+	mi.material_override = mat
 	mi.position = pos
 	parent.add_child(mi)
-
-
-static var _ts := {}
-
-## Roof prisms are seen from both sides; a double-sided copy avoids culled slopes.
-static func _two_sided(mat: Material) -> Material:
-	if not (mat is BaseMaterial3D):
-		return mat
-	if not _ts.has(mat):
-		var m: BaseMaterial3D = mat.duplicate()
-		m.cull_mode = BaseMaterial3D.CULL_DISABLED
-		_ts[mat] = m
-	return _ts[mat]
 
 
 static func _sandbags(n: Node3D, from_a: float, to_a: float, r: float, mat: Material) -> void:
@@ -61,7 +48,7 @@ static func _sandbags(n: Node3D, from_a: float, to_a: float, r: float, mat: Mate
 		a += 0.12
 
 
-static func hq(n: Node3D, light: Material, flag_mat: ShaderMaterial) -> void:
+static func hq(n: Node3D, light: Material, flag_mat: ShaderMaterial, faction := "ironmark") -> void:
 	var conc := M.concrete()
 	var brick := M.brick()
 	var corr := M.corrugated()
@@ -73,11 +60,7 @@ static func hq(n: Node3D, light: Material, flag_mat: ShaderMaterial) -> void:
 	# foundation slab with a raised kerb and the team light strip
 	P.box(s, Vector3(3.6, 0.16, 3.6), conc, Vector3(0, 0.08, 0))
 	P.torus(s, 1.82, 0.025, light, Vector3(0, 0.17, 0))
-	# brick command hall, plinth, cornice and gable roof of corrugated iron
-	P.box(s, Vector3(1.9, 0.12, 1.3), conc, Vector3(-0.2, 0.22, -0.35))
-	P.box(s, Vector3(1.8, 0.85, 1.2), brick, Vector3(-0.2, 0.7, -0.35))
-	P.box(s, Vector3(1.88, 0.06, 1.28), conc, Vector3(-0.2, 1.14, -0.35))
-	prism(s, 1.95, 1.32, 0.45, corr, Vector3(-0.2, 1.17, -0.35))
+	FactionArchitecture.hall(s, faction, false)
 	# assembly bay door with hazard stripes on the front wall
 	P.box(s, Vector3(0.7, 0.6, 0.04), corr, Vector3(-0.35, 0.58, 0.27))
 	P.box(s, Vector3(0.78, 0.06, 0.05), P.paint(Color("#d9a91f"), 0.3), Vector3(-0.35, 0.91, 0.27))
@@ -127,20 +110,16 @@ static func hq(n: Node3D, light: Material, flag_mat: ShaderMaterial) -> void:
 	n.add_child(flag)
 
 
-static func factory(n: Node3D, light: Material, ftype: String) -> MeshInstance3D:
+static func factory(n: Node3D, light: Material, ftype: String, faction := "ironmark") -> MeshInstance3D:
 	var conc := M.concrete()
-	var brick := M.brick(Color("#7e4430"))
+	var brick := M.brick()
 	var corr := M.corrugated()
 	var dark := P.metal(Color("#2a2520"), 0.6)
 	var steel := P.metal(Color("#8c867a"), 0.45)
-	var rust := M.corrugated(Color("#6b4a33"))
+	var rust := M.corrugated(Color("#bd9982"))
 	var s := Node3D.new()
 	P.box(s, Vector3(1.9, 0.12, 1.7), conc, Vector3(0, 0.06, 0))
-	P.box(s, Vector3(1.4, 0.7, 1.1), brick, Vector3(0, 0.47, 0))
-	P.box(s, Vector3(1.46, 0.05, 1.16), conc, Vector3(0, 0.84, 0)) # cornice
-	# sawtooth roof: three teeth, steep glazed faces towards +x
-	for i in 3:
-		prism(s, 0.47, 1.12, 0.3, corr, Vector3(-0.47 + i * 0.47, 0.86, 0), 0.85)
+	FactionArchitecture.hall(s, faction, true)
 	# brick chimney with iron bands and a cap
 	var ch := Vector3(-0.55, 0, -0.42)
 	P.cyl(s, 0.09, 0.14, 2.3, brick, ch + Vector3(0, 1.15, 0), Vector3.ZERO, 12)
@@ -169,10 +148,10 @@ static func factory(n: Node3D, light: Material, ftype: String) -> MeshInstance3D
 	# side windows (separate so they can light up when the factory is ours)
 	var win := MeshInstance3D.new()
 	var wm := BoxMesh.new()
-	wm.size = Vector3(1.2, 0.24, 1.12)
+	wm.size = Vector3(0.28, 0.2, 0.025)
 	win.mesh = wm
 	win.material_override = M.windows(false)
-	win.position = Vector3(0, 0.55, 0)
+	win.position = Vector3(-0.45, 0.8 if faction == "stiltborn" else 0.55, 0.57)
 	n.add_child(win)
 	return win
 
