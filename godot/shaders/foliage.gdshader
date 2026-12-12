@@ -1,0 +1,27 @@
+shader_type spatial;
+render_mode diffuse_lambert_wrap;
+
+// Tree crowns. COLOR (multimesh instance colour) is the leaf colour for the season;
+// conifers in winter get snow on their upward-facing needles.
+uniform float time_s = 0.0;
+uniform float snow = 0.0; // per-material: 1 for snowy firs
+uniform float sway_amount = 0.04;
+
+varying vec3 w_normal;
+
+void vertex() {
+	vec3 base = (MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+	float k = clamp((VERTEX.y - 0.4) / 1.8, 0.0, 1.0);
+	float s = sin(time_s * 1.7 + base.x * 0.9 + base.z * 0.7) * sway_amount * k;
+	VERTEX.x += s;
+	VERTEX.z += s * 0.6;
+	w_normal = (MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz;
+}
+
+void fragment() {
+	vec3 c = COLOR.rgb;
+	float up = smoothstep(0.35, 0.8, normalize(w_normal).y);
+	ALBEDO = mix(c, vec3(0.78, 0.81, 0.85), up * snow);
+	ROUGHNESS = 0.9;
+	BACKLIGHT = c * 0.25;
+}

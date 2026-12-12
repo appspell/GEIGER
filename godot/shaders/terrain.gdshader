@@ -24,7 +24,7 @@ vec3 ground_for(int s, float n, float n2, float rough_k, float fld) {
 	} else if (s == 1) { // spring: fresh grass, mud, lingering snow
 		vec3 c = mix(vec3(0.24, 0.34, 0.13), vec3(0.33, 0.42, 0.17), n);
 		c = mix(c, vec3(0.3, 0.24, 0.16), smoothstep(0.55, 0.75, n2) * 0.7 + rough_k * 0.6);
-		return mix(c, vec3(0.72, 0.74, 0.77), smoothstep(0.78, 0.86, n2 * 0.7 + n * 0.35));
+		return mix(c, vec3(0.72, 0.74, 0.77), smoothstep(0.88, 0.94, n2 * 0.7 + n * 0.35));
 	} else if (s == 2) { // summer: lush meadow and golden wheat fields
 		vec3 c = mix(vec3(0.27, 0.36, 0.12), vec3(0.4, 0.44, 0.16), n);
 		c = mix(c, vec3(0.62, 0.5, 0.24), fld);
@@ -43,17 +43,23 @@ void fragment() {
 	float n2 = s_fbm(xz * 0.9 + 9.0);
 	float rough_k = clamp(1.0 - abs(kind - 1.0), 0.0, 1.0);
 	vec3 world_n = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
-	float slope = 1.0 - smoothstep(0.65, 0.9, world_n.y);
+	float slope = max(1.0 - smoothstep(0.6, 0.86, world_n.y), smoothstep(1.2, 2.4, w_pos.y) * 0.55);
 
 	vec3 col = vec3(0.0);
 	for (int i = 0; i < 4; i++) col += ground_for(i, n, n2, rough_k, field) * sw[i];
 
 	// rock faces on slopes and hills, snow-capped in winter
-	vec3 rock = mix(vec3(0.33, 0.31, 0.28), vec3(0.46, 0.44, 0.4), s_noise(xz * 3.0 + w_pos.y * 4.0));
-	rock *= 0.85 + 0.15 * sin(w_pos.y * 18.0 + s_noise(xz) * 3.0); // strata
+	vec3 rock = mix(vec3(0.25, 0.24, 0.22), vec3(0.4, 0.38, 0.34), s_fbm(xz * 1.7 + w_pos.y * 0.8));
+	rock *= 0.92 + 0.08 * s_noise(vec2(w_pos.y * 3.0, xz.x * 0.3)); // faint strata
+	// moss and lichen on the gentler rock, tinted by season
+	vec3 moss = vec3(0.32, 0.3, 0.2) * sw.x + vec3(0.26, 0.33, 0.14) * sw.y + vec3(0.25, 0.32, 0.12) * sw.z + vec3(0.42, 0.3, 0.14) * sw.w;
+	rock = mix(rock, moss, smoothstep(0.5, 0.75, world_n.y) * 0.6 * s_noise(xz * 2.0));
 	col = mix(col, rock, slope);
-	float snow_cap = sw.x * smoothstep(0.55, 0.85, world_n.y);
-	col = mix(col, vec3(0.72, 0.75, 0.79), snow_cap * step(0.4, w_pos.y));
+	// snow: everywhere up-facing in winter, and on the high peaks in every season
+	float up = smoothstep(0.45, 0.8, world_n.y);
+	float alpine = smoothstep(5.5, 7.0, w_pos.y + s_noise(xz * 0.8) * 1.2);
+	float snow_cap = max(sw.x * smoothstep(0.4, 0.9, w_pos.y), alpine) * up;
+	col = mix(col, vec3(0.74, 0.77, 0.81), snow_cap);
 	// wet dark banks around ponds
 	col *= 1.0 - (1.0 - smoothstep(-0.7, -0.1, w_pos.y)) * 0.45;
 

@@ -11,6 +11,11 @@ var rig: CameraRig
 var terrain_mat: ShaderMaterial
 var water_mat: ShaderMaterial
 var env_info: Dictionary
+var vegetation: Vegetation
+var units: UnitViews
+var structs: StructureViews
+var player_ai: Commander
+var _demo := false
 var _acc := 0.0
 var _t := 0.0
 var _shot_path := ""
@@ -21,6 +26,8 @@ func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--shot="):
 			_shot_path = a.substr(7)
+		elif a == "--demo":
+			_demo = true
 		elif a.begins_with("--shot-after="):
 			_shot_after = float(a.substr(13))
 	var seed := randi() % 999999 + 1
@@ -34,7 +41,7 @@ func start_match(seed: int, level: String) -> void:
 	rng.seed = seed
 	world.factions = Factions.draw(rng)
 	ai = Commander.new(world, 1, level)
-	hf = Heightfield.new(map)
+	hf = Heightfield.new(map, 3 if EnvBuilder.is_mobile() else 4)
 	env_info = EnvBuilder.build(self)
 
 	var seasons := Factions.quadrant_seasons(world.factions[0], world.factions[1])
@@ -58,14 +65,42 @@ func start_match(seed: int, level: String) -> void:
 	water_mat.set_shader_parameter("corner_season", corner)
 	water_mat.set_shader_parameter("map_size", Vector2(map.w, map.h))
 	add_child(TerrainBuilder.build_water(map, water_mat))
+	var season_map := Seasons.new()
+	season_map.corner = corner
+	season_map.size = Vector2(map.w, map.h)
+	vegetation = Vegetation.new()
+	vegetation.set_season_params(corner, Vector2(map.w, map.h))
+	vegetation.build(map, hf, season_map, EnvBuilder.is_mobile())
+	add_child(vegetation)
+
+	structs = StructureViews.new()
+	structs.world = world
+	structs.hf = hf
+	add_child(structs)
+	structs.build_all()
+	units = UnitViews.new()
+	units.world = world
+	units.hf = hf
+	add_child(units)
+	if _demo:
+		# both sides played by the AI and fast-forwarded into the mid game
+		player_ai = Commander.new(world, 0, "normal")
+		for i in int(75.0 / Cfg.TICK):
+			player_ai.update(Cfg.TICK)
+			ai.update(Cfg.TICK)
+			world.step()
+			world.events.clear()
 
 	rig = CameraRig.new()
 	rig.bounds = Vector2(map.w, map.h)
 	add_child(rig)
 	var home: GData.Struct = world.bases_of(0)[0]
 	rig.target = Vector3(home.tx + 6, 0, home.ty - 6)
-	rig.dist = 34.0
-	rig.target = Vector3(map.w * 0.5, 0, map.h * 0.5)
+	rig.dist = 26.0
+	rig.target = Vector3(home.tx + 8, 0, home.ty - 8)
+	if _demo:
+		rig.target = units.hotspot()
+		rig.dist = 12.0
 	var f: Dictionary = Factions.get_data(world.factions[0])
 	print("You command the %s (%s). Enemy: %s" % [f.name, f.season, Factions.get_data(world.factions[1]).name])
 
@@ -74,12 +109,17 @@ func _process(dt: float) -> void:
 	_t += dt
 	_acc += minf(dt, 0.1)
 	while _acc >= Cfg.TICK:
+		if player_ai:
+			player_ai.update(Cfg.TICK)
 		ai.update(Cfg.TICK)
 		world.step()
 		world.events.clear()
 		_acc -= Cfg.TICK
 	terrain_mat.set_shader_parameter("time_s", _t)
 	water_mat.set_shader_parameter("time_s", _t)
+	vegetation.set_time(_t)
+	units.sync(_acc / Cfg.TICK, dt, _t)
+	structs.sync(_t)
 	if _shot_path != "" and _t >= _shot_after:
 		var img := get_viewport().get_texture().get_image()
 		img.save_png(_shot_path)

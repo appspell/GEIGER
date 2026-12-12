@@ -16,45 +16,45 @@ static func field_mask(m: GameMap) -> Callable:
 
 
 static func build_terrain(m: GameMap, hf: Heightfield, mat: ShaderMaterial) -> MeshInstance3D:
-	var noise := GRng.VNoise.new(GRng.new(m.seed + 17))
 	var in_field := field_mask(m)
-	var nx := m.w * RES + 1
-	var nz := m.h * RES + 1
+	var gs := hf.grid_size()
+	var nx := gs.x
+	var nz := gs.y
+	var res := float(hf.res)
 	var verts := PackedVector3Array()
 	var cols := PackedColorArray()
+	var uvs := PackedVector2Array()
 	verts.resize(nx * nz)
 	cols.resize(nx * nz)
+	uvs.resize(nx * nz)
 	for j in nz:
 		for i in nx:
-			var x := float(i) / RES
-			var z := float(j) / RES
-			var y := hf.at(x, z)
-			if y > 0.3:
-				y += (noise.fbm(x * 2.3, z * 2.3, 2) - 0.5) * 0.5 * minf(1.0, y - 0.3) # rocky ridges
-			var t := m.tile_at(clampi(int(x), 0, m.w - 1), clampi(int(z), 0, m.h - 1))
-			if t == Cfg.Tile.ROUGH:
-				y += (noise.fbm(x * 3.1, z * 3.1, 2) - 0.45) * 0.12
-			verts[j * nx + i] = Vector3(x, y, z)
-			cols[j * nx + i] = Color(t / 3.0, 1.0 if (t == Cfg.Tile.FLAT and in_field.call(x, z)) else 0.0, 0.0)
+			var x := i / res - Heightfield.MARGIN
+			var z := j / res - Heightfield.MARGIN
+			var inside := x >= 0 and z >= 0 and x < m.w and z < m.h
+			var t := m.tile_at(int(floor(x)), int(floor(z))) if inside else Cfg.Tile.WALL
+			var k := j * nx + i
+			verts[k] = Vector3(x, hf.grid_value(i, j), z)
+			cols[k] = Color(t / 3.0, 1.0 if (t == Cfg.Tile.FLAT and in_field.call(x, z)) else 0.0, 0.0)
+			uvs[k] = Vector2(x, z)
 	var idx := PackedInt32Array()
+	idx.resize((nx - 1) * (nz - 1) * 6)
+	var c := 0
 	for j in nz - 1:
 		for i in nx - 1:
 			var a := j * nx + i
-			idx.append_array([a, a + 1, a + nx, a + 1, a + nx + 1, a + nx])
+			idx[c] = a; idx[c + 1] = a + 1; idx[c + 2] = a + nx
+			idx[c + 3] = a + 1; idx[c + 4] = a + nx + 1; idx[c + 5] = a + nx
+			c += 6
 	var arr := []
 	arr.resize(Mesh.ARRAY_MAX)
 	arr[Mesh.ARRAY_VERTEX] = verts
 	arr[Mesh.ARRAY_COLOR] = cols
 	arr[Mesh.ARRAY_INDEX] = idx
 	arr[Mesh.ARRAY_NORMAL] = _normals(verts, nx, nz)
-	var uvs := PackedVector2Array()
-	uvs.resize(verts.size())
-	for k in verts.size():
-		uvs[k] = Vector2(verts[k].x, verts[k].z)
 	arr[Mesh.ARRAY_TEX_UV] = uvs
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-	mesh.regen_normal_maps()
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
 	mi.material_override = mat
@@ -76,7 +76,7 @@ static func _normals(v: PackedVector3Array, nx: int, nz: int) -> PackedVector3Ar
 
 static func build_water(m: GameMap, mat: ShaderMaterial) -> MeshInstance3D:
 	var pm := PlaneMesh.new()
-	pm.size = Vector2(m.w, m.h)
+	pm.size = Vector2(m.w + Heightfield.MARGIN * 2, m.h + Heightfield.MARGIN * 2)
 	var mi := MeshInstance3D.new()
 	mi.mesh = pm
 	mi.position = Vector3(m.w / 2.0, -0.3, m.h / 2.0)
