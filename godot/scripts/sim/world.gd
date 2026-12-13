@@ -17,6 +17,7 @@ var factions := ["ironmark", "stiltborn"]
 var spared := [{}, {}] # structure ids each side must not target (adaptive mercy)
 var stats := {"built": [0, 0], "lost": [0, 0]}
 var events: Array = [] # [kind, data] drained by the view each frame
+var hazards: Hazards
 var _next_id := 1000
 var _day_t := 0.0
 var _by_id := {}
@@ -28,6 +29,7 @@ func _init(m: GameMap, seed: int) -> void:
 	rng = GRng.new(seed ^ 0x9E3779B9)
 	res[0].general = Cfg.START_GENERAL
 	res[1].general = Cfg.START_GENERAL
+	hazards = Hazards.new(self)
 
 
 func emit(kind: String, data := {}) -> void:
@@ -58,6 +60,15 @@ func bases_of(side: int) -> Array:
 	return map.structures.filter(func(s): return s.kind == "base" and s.owner == side)
 
 
+## Factory types `side` holds: these licence advanced parts.
+func licences(side: int) -> Dictionary:
+	var out := {}
+	for s in map.structures:
+		if s.kind == "factory" and s.owner == side:
+			out[s.ftype] = true
+	return out
+
+
 ## Build at one of `side`'s bases. Returns the robot or an error string.
 func build(side: int, d: GDesign, base_id: int):
 	if winner != -1:
@@ -67,6 +78,9 @@ func build(side: int, d: GDesign, base_id: int):
 	var base := structure(base_id)
 	if base == null or base.owner != side or base.kind != "base":
 		return "Not your base"
+	var need := Cfg.missing_licences(d, licences(side))
+	if not need.is_empty():
+		return "Needs a %s factory" % Cfg.PART_LABELS[need[0]]
 	if alive_count(side) >= Cfg.ROBOT_CAP:
 		return "Unit cap (%d)" % Cfg.ROBOT_CAP
 	if not Cfg.can_afford(res[side], d):
@@ -134,13 +148,28 @@ func set_order(r: GData.Robot, o: GData.Order) -> void:
 	r.repath_t = 0.0
 
 
-func kill(r: GData.Robot) -> void:
+func kill(r: GData.Robot, killer := -1) -> void:
 	if not r.alive:
 		return
+	var k := robot(killer) if killer >= 0 else null
+	if k and k.side != r.side:
+		award(k, "combat")
 	r.alive = false
 	r.hp = 0.0
 	stats.lost[r.side] += 1
 	emit("death", {"id": r.id, "x": r.x, "z": r.z, "side": r.side})
+
+
+## Counts a kill or a finished capture and announces a new rank.
+func award(r: GData.Robot, kind: String) -> void:
+	var before := r.combat_rank() if kind == "combat" else r.capture_rank()
+	if kind == "combat":
+		r.kills += 1
+	else:
+		r.captures += 1
+	var after := r.combat_rank() if kind == "combat" else r.capture_rank()
+	if after > before:
+		emit("rank", {"id": r.id, "side": r.side, "kind": kind, "rank": after})
 
 
 func step() -> void:
@@ -161,6 +190,7 @@ func step() -> void:
 		if r.alive:
 			Robots.update(self, r, dt)
 	Robots.separate(self)
+	hazards.update(dt)
 	Combat.update_projectiles(self, dt)
 	Combat.base_defense(self, dt, _base_cd)
 	Economy.update_capture(self, dt)

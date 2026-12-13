@@ -195,11 +195,31 @@ func _finish() -> void:
 	show_menu(Menus.ended(w.winner == 0, stats, func(): restart.emit(false), func(): restart.emit(true)))
 
 
+const HAZARD_NAME := {"storm": "Lightning storm", "tremor": "Earth tremor", "blizzard": "Blizzard"}
+const HAZARD_TIP := {
+	"storm": "red rings mark where bolts will land",
+	"tremor": "robots there crawl, captures in progress reset",
+	"blizzard": "everyone slower, weapons reach less far",
+}
+
+
 func _on_events(events: Array) -> void:
 	for e in events:
+		var d: Dictionary = e[1]
+		if e[0] == "hazard":
+			var name: String = HAZARD_NAME[d.kind]
+			if d.phase == "warn":
+				hud.toast("%s coming: %s" % [name, HAZARD_TIP[d.kind]], "bad")
+			elif d.phase == "end":
+				hud.toast("%s is over" % name, "")
+			continue
+		if e[0] == "rank" and d.side == 0:
+			var r := m.world.robot(int(d.id))
+			if r:
+				hud.toast("%s promoted: %s %d" % [Cfg.design_name(r.design), "Combat" if d.kind == "combat" else "Capture", d.rank], "good")
+			continue
 		if e[0] != "capture":
 			continue
-		var d: Dictionary = e[1]
 		var s := m.world.structure(d.id)
 		var name := "Base" if s.kind == "base" else "%s factory" % Cfg.PART_LABELS[s.ftype]
 		if d.owner == 0:

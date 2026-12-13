@@ -27,9 +27,11 @@ static func update_capture(w: World, dt: float) -> void:
 		var c: Vector2 = s.center()
 		var R := capture_radius(s)
 		var n := [0, 0]
+		var crews := [[], []]
 		for r in w.robots:
 			if r.alive and r.pos().distance_squared_to(c) <= R * R:
 				n[r.side] += 1
+				crews[r.side].append(r)
 		if n[0] > 0 and n[1] > 0:
 			continue
 		var side := 0 if n[0] > 0 else (1 if n[1] > 0 else -1)
@@ -43,10 +45,24 @@ static func update_capture(w: World, dt: float) -> void:
 			continue
 		s.cap_side = side
 		var rate := Cfg.CAPTURE_BASE_RATE if s.kind == "base" else Cfg.CAPTURE_FACTORY_RATE
-		s.progress += rate * mini(3, n[side]) * dt
+		s.progress += rate * crew_power(crews[side]) * dt
 		if s.progress >= 1.0:
 			var prev: int = s.owner
 			s.owner = side
 			s.progress = 0.0
 			s.cap_side = -1
+			for r in crews[side]:
+				w.award(r, "capture")
 			w.emit("capture", {"id": s.id, "owner": side, "prev": prev})
+
+
+## Capture speed of the robots on a pad: the best counts fully, the next two
+## add half each; veterans of capture work faster.
+static func crew_power(crew: Array) -> float:
+	var power: Array = crew.map(func(r): return 1.0 + r.capture_rank() * Cfg.CAPTURE_RANK_BONUS)
+	power.sort()
+	power.reverse()
+	var total := 0.0
+	for i in mini(3, power.size()):
+		total += power[i] * (1.0 if i == 0 else 0.5)
+	return total

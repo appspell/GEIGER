@@ -61,7 +61,8 @@ func _mine() -> Array:
 
 
 func _pool(tune: Dictionary) -> Array:
-	return _templates.slice(0, tune.max_tier).filter(func(t): return t[1] <= _w.day and (tune.max_tier > 7 or not t[0].core))
+	var lic := _w.licences(side)
+	return _templates.slice(0, tune.max_tier).filter(func(t): return t[1] <= _w.day and (tune.max_tier > 7 or not t[0].core) and Cfg.missing_licences(t[0], lic).is_empty())
 
 
 func _try_build(tune: Dictionary) -> void:
@@ -85,6 +86,9 @@ func _try_build(tune: Dictionary) -> void:
 				break
 		_waited = 0.0
 	var d := _planned
+	if not Cfg.missing_licences(d, _w.licences(side)).is_empty():
+		_planned = null
+		return
 	if not Cfg.can_afford(res, d):
 		if _waited < 25.0 and _mine().size() >= 2:
 			return

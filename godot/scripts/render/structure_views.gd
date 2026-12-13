@@ -46,7 +46,22 @@ func build_all() -> void:
 		else:
 			win = Buildings.factory(n, light, s.ftype, _faction_for(s))
 			Buildings.smoke(n, Vector3(-0.55, 2.4, -0.42), EnvBuilder.is_mobile())
-		_items[s.id] = {"ring": ring, "light": light, "owner": 99, "sign": sign, "s": s, "win": win, "flag": flag_mat}
+			sign = PartIcons.build(s.ftype)
+			sign.position.y = 3.3
+			sign.scale = Vector3.ONE * 1.7
+			n.add_child(sign)
+		var bar := MeshInstance3D.new()
+		var q := QuadMesh.new()
+		q.size = Vector2(1.6, 0.14)
+		bar.mesh = q
+		var bm := ShaderMaterial.new()
+		bm.shader = load("res://shaders/hp_bar.gdshader")
+		bar.material_override = bm
+		bar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		bar.position.y = 4.6 if s.kind == "factory" else 3.4
+		bar.visible = false
+		n.add_child(bar)
+		_items[s.id] = {"ring": ring, "light": light, "owner": 99, "sign": sign, "s": s, "win": win, "flag": flag_mat, "bar": bar}
 
 
 func sync(t: float) -> void:
@@ -61,8 +76,16 @@ func sync(t: float) -> void:
 				it.win.material_override = Buildings.M.windows(s.owner == 0)
 			if it.flag:
 				it.flag.set_shader_parameter("team_color", TEAM[s.owner])
-		if s.cap_side != -1:
+		var bar: MeshInstance3D = it.bar
+		bar.visible = s.cap_side != -1 and s.progress > 0.0
+		if bar.visible:
 			it.ring.albedo_color = Color(TEAM[s.owner].lerp(TEAM[s.cap_side], s.progress), 0.7)
+			bar.set_instance_shader_parameter("hp", s.progress)
+			bar.set_instance_shader_parameter("fill", TEAM[s.cap_side])
+		if it.sign:
+			var spin: Node3D = (it.sign as Node3D).get_node("Spin")
+			spin.rotation.y = t * 0.8
+			(it.sign as Node3D).position.y = 3.5 + sin(t * 1.4 + s.id) * 0.08
 		if it.flag:
 			it.flag.set_shader_parameter("time_s", t)
 

@@ -118,5 +118,7 @@ func _open_structure(s: GData.Struct) -> void:
 		what = "Command base. Builds robots, pays 3 credits a day, has a defence turret."
 	else:
 		var part: String = Cfg.PART_LABELS[s.ftype]
-		what = "%s factory. Pays 1 credit and 2 %s a day." % [part, part.to_lower()]
+		what = "%s factory. Makes 2 %s parts and 1 credit a day; parts from stock save credits." % [part, part.to_lower()]
+		if Cfg.LICENSED.has(s.ftype):
+			what += " Owning one lets you fit %s parts at all." % part
 	open_info.emit("%s %s" % [owner, s.kind], what + " Select robots, then tap it to capture.")

@@ -79,3 +79,32 @@ Commits `3300655` (Codex's material revision finished and committed), `0233461` 
 - macOS export preset.
 - Footprints on grass are subtle at default zoom; consider larger prints for the biped factions.
 - Remaining procedural materials (`building_mats.gd`, `RobotParts.paint` noise) still to replace with generated textures.
+
+## 2026-12-12 — Claude: economy, capture time, veterancy, hazards, chassis terrain
+
+User requests: factories must matter (not only credits), pictograms over factories, captures take time, robot upgrades from experience (balanced), rare random disasters; chassis decide speed and terrain (legs slow, any surface but rocks; tracks faster, rocks slowly; hover fastest, anywhere).
+
+### Rules (all in simulation, same for both sides)
+
+- `Cfg.quote/pay/can_afford`: stock first, missing parts × `PART_MARKUP` 1.5 in credits. `START_GENERAL` 25 → 30 to keep the first robot affordable.
+- Licences: `Cfg.LICENSED = laser, core, circuit`; `World.build` refuses without a factory of that type; `Commander._pool` filters by licence.
+- Capture: factory 10 s, base 30 s for one robot; `Economy.crew_power`: best robot counts 1, next two 0.5 each; decay slowed to 1/8 per s. Capture progress bar over structures.
+- Veterancy (`GData.Robot.captures/kills`, `World.award`, event `rank`): ranks at 2/4/7. Capture rank +25% capture speed each; combat rank +12% damage and +3% hit chance each. Kill credit via `Combat.damage(..., src)` and `Projectile.owner`. Marks over robots: gold ▲ combat, green + capture. Order panel lists ranks; promotion toasts.
+- Hazards (`scripts/sim/hazards.gd`, deterministic rng): first at 180 s, then every 120–240 s, 6 s warning, never within 12 tiles of a home base. Storm: bolts every ~1.2 s, each marked by a red ring 1.5 s before, 5 damage within 1.3; half seek a robot. Tremor: 8 s, robots in radius ×0.35 speed, captures in progress reset, camera shake. Blizzard: 28 s, all robots ×0.7 speed, weapon ranges ×0.75, fog ×4.
+- Chassis terrain: `Cfg.CHASSIS` now has `rough` and `water` speed multipliers (0 = impassable); `GameMap.terrain_speed`. Map generator `_connect` checks both walker and tracks and carves FLAT corridors.
+
+### Visuals
+
+- `scripts/render/part_icons.gd`: floating, spinning geometry pictogram per factory type (wheel, twin barrels, finned rocket, lens rod, canister with orbit rings, dish) on a coloured disc with the name.
+- `fx_views.gd`: strike warning ring, lightning bolt, tremor dust, promotion sparkle. `match.gd` weather fog; `camera_rig.gd` shake.
+
+### Verified
+
+- `sim_test.gd -- 40 6`: 40 maps reach every structure with all chassis; 6 AI matches finish (7–18 min; previously ~6 min).
+- Screens: factory pictograms, storm warning rings, bay showing "Capture a Lance factory first".
+- Debug flags: `--ui=storm|tremor|blizzard` forces a hazard at the nearest factory; `--ui=bay2` opens the bay with a locked Lance design.
+
+### Open balance questions
+
+- The fixed "normal" AI beats the "adaptive" one in AI-vs-AI tests (was so before these changes too); adaptive is tuned against humans.
+- Match length grew with slower captures; watch whether 30 s base captures feel too slow on phones.

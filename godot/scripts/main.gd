@@ -81,6 +81,11 @@ func _restart(new_map: bool) -> void:
 
 func _debug_ui(kind: String) -> void:
 	match kind:
+		"bay2":
+			BuildBay.debug_design = GDesign.make("tracks", ["cannon", "laser"], false, false)
+			match_node.world.res[0].chassis = 5.0
+			match_node.world.res[0].cannon = 4.0
+			ui.open_bay(match_node.world.bases_of(0)[0])
 		"bay":
 			ui.open_bay(match_node.world.bases_of(0)[0])
 		"orders":
@@ -98,6 +103,19 @@ func _debug_ui(kind: String) -> void:
 			_playtest()
 		"tracks":
 			_walk_test()
+		"storm", "tremor", "blizzard":
+			var w := match_node.world
+			var hb: GData.Struct = w.bases_of(0)[0]
+			var fs: Array = w.map.structures.filter(func(s): return s.kind == "factory")
+			fs.sort_custom(func(a, b): return a.center().distance_to(hb.center()) < b.center().distance_to(hb.center()))
+			var f: GData.Struct = fs[0]
+			w.res[0].general = 300.0
+			for i in 3:
+				w.build(0, GDesign.make("tracks", ["cannon"]), w.bases_of(0)[0].id)
+			w.hazards.force(kind, f.center())
+			match_node.time_scale = 2.0
+			match_node.rig.target = Vector3(f.tx, 0, f.ty)
+			match_node.rig.dist = 16.0
 
 
 ## Robots of every chassis walk off together: checks gait, footprints and treads.

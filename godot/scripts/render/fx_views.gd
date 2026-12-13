@@ -18,6 +18,7 @@ var _sphere: SphereMesh
 var _shell_mesh: CapsuleMesh
 var _rocket_mesh: CylinderMesh
 var _beam_mesh: CylinderMesh
+var _ring_mesh: TorusMesh
 var _shell_mat: StandardMaterial3D
 var _rocket_mat: StandardMaterial3D
 
@@ -38,6 +39,11 @@ func _ready() -> void:
 	_beam_mesh.bottom_radius = 0.035
 	_beam_mesh.height = 1.0
 	_beam_mesh.radial_segments = 6
+	_ring_mesh = TorusMesh.new()
+	_ring_mesh.inner_radius = 0.92
+	_ring_mesh.outer_radius = 1.0
+	_ring_mesh.rings = 32
+	_ring_mesh.ring_segments = 4
 	_shell_mat = _glow_mat(Color("#ffd66b"), 4.0)
 	_rocket_mat = _glow_mat(Color("#ff8a3a"), 3.0)
 
@@ -79,6 +85,25 @@ func handle(events: Array) -> void:
 				puff(p + Vector3(0, 0.3, 0), Color("#fff0c0"), 0.1, 0.9, 0.2, 0.3)
 				smoke(p, 0.9, 2.6)
 				_flash(p, FIRE, 6.0, 0.5)
+			"strike_warn":
+				_warn_ring(_y(d.x, d.z, 0.05), float(d.r))
+			"strike":
+				var p := _y(d.x, d.z, 0.1)
+				_beam(p + Vector3(randf_range(-1, 1), 16, randf_range(-1, 1)), p, Color("#d8ecff"), 0.09, 0.25)
+				puff(p, Color("#e6f2ff"), 0.2, 1.4, 0.3, 0.2)
+				smoke(p, 0.8, 2.0)
+				_flash(p + Vector3(0, 3, 0), Color("#cfe4ff"), 18.0, 0.35)
+			"hazard":
+				if d.kind == "tremor" and d.phase == "start":
+					for i in 14:
+						var a := randf() * TAU
+						var rr := sqrt(randf()) * float(d.r)
+						smoke(_y(d.x + cos(a) * rr, d.z + sin(a) * rr, 0.2), 0.9, 3.0)
+			"rank":
+				var r := world.robot(int(d.id))
+				if r:
+					var c := Color("#ffd35a") if d.kind == "combat" else Color("#8dff6a")
+					puff(_y(r.x, r.z, 1.4), c, 0.1, 0.8, 0.6, 1.2)
 			"blast":
 				var p := _y(d.x, d.z, 0.4)
 				puff(p, Color("#c8ffb0"), 0.4, float(d.r) * 1.05, 0.9, 0.0)
@@ -112,7 +137,19 @@ func smoke(p: Vector3, size: float, dur: float) -> void:
 		_puffs.append({"node": mi, "mat": m, "t": -i * 0.12, "dur": dur, "r0": size * 0.3, "r1": size, "rise": 0.9, "base": m.albedo_color})
 
 
-func _beam(a: Vector3, b: Vector3, c: Color) -> void:
+## Red ring on the ground where lightning will strike.
+func _warn_ring(p: Vector3, r: float) -> void:
+	var mi := MeshInstance3D.new()
+	mi.mesh = _ring_mesh
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var m := _glow_mat(Color("#ff4a2a"), 2.0)
+	mi.material_override = m
+	mi.position = p
+	add_child(mi)
+	_puffs.append({"node": mi, "mat": m, "t": 0.0, "dur": 1.5, "r0": r * 0.5, "r1": r * 0.5, "rise": 0.0, "base": m.albedo_color, "flat": true})
+
+
+func _beam(a: Vector3, b: Vector3, c: Color, width := 1.0, dur := 0.16) -> void:
 	var mi := MeshInstance3D.new()
 	mi.mesh = _beam_mesh
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -128,7 +165,9 @@ func _beam(a: Vector3, b: Vector3, c: Color) -> void:
 		if axis.length() > 1e-4:
 			basis = Basis(axis.normalized(), acos(clampf(Vector3.UP.dot(dir), -1.0, 1.0)))
 		mi.basis = basis.scaled(Vector3(1, len, 1))
-	_beams.append({"node": mi, "mat": m, "t": 0.0, "dur": 0.16, "base": m.albedo_color})
+	if width != 1.0:
+		mi.basis = mi.basis.scaled_local(Vector3(width / 0.035, 1, width / 0.035))
+	_beams.append({"node": mi, "mat": m, "t": 0.0, "dur": dur, "base": m.albedo_color})
 	puff(b, c, 0.08, 0.3, 0.14, 0.0)
 
 
@@ -159,9 +198,12 @@ func sync(dt: float, _alpha: float) -> void:
 		k = maxf(k, 0.0)
 		var e := 1.0 - pow(1.0 - k, 3.0)
 		n.scale = Vector3.ONE * lerpf(f.r0, f.r1, e) * 2.0
+		if f.get("flat", false):
+			n.scale = Vector3(1, 0.3, 1) * f.r0 * 2.0 * (1.0 + 0.1 * sin(f.t * 20.0))
 		n.position.y += f.rise * dt
 		var c: Color = f.base
-		(f.mat as StandardMaterial3D).albedo_color = Color(c, c.a * (1.0 - k))
+		var fade := (0.4 + 0.6 * k) if f.get("flat", false) else (1.0 - k)
+		(f.mat as StandardMaterial3D).albedo_color = Color(c, c.a * fade)
 	for i in range(_beams.size() - 1, -1, -1):
 		var b: Dictionary = _beams[i]
 		b.t += dt

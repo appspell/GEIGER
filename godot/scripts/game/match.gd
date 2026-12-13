@@ -22,6 +22,9 @@ var tracks: TrackMarks
 var season_map: Seasons
 var paused := true
 var time_scale := 1.0
+var _env: Environment
+var _fog0 := 0.0
+var _fog_goal := 0.0
 var _terrain_mat: ShaderMaterial
 var _water_mat: ShaderMaterial
 var _vegetation: Vegetation
@@ -40,7 +43,9 @@ func setup(p_seed: int, p_level: String) -> void:
 	world.factions = Factions.draw(rng)
 	ai = Commander.new(world, 1, level)
 	hf = Heightfield.new(map, 3 if EnvBuilder.is_mobile() else 4)
-	EnvBuilder.build(self)
+	_env = EnvBuilder.build(self).env
+	_fog0 = _env.fog_density
+	_fog_goal = _fog0
 	_build_ground(map)
 	structs = StructureViews.new()
 	structs.world = world
@@ -108,6 +113,22 @@ func _build_ground(map: GameMap) -> void:
 	add_child(_vegetation)
 
 
+## Blizzards thicken the fog; tremors shake the camera when it is near.
+func _weather(events: Array) -> void:
+	for e in events:
+		if e[0] != "hazard":
+			continue
+		var d: Dictionary = e[1]
+		if d.kind == "blizzard":
+			if d.phase == "start":
+				_fog_goal = _fog0 * 4.0
+			elif d.phase == "end":
+				_fog_goal = _fog0
+		elif d.kind == "tremor" and d.phase == "start":
+			var near := Vector2(rig.target.x, rig.target.z).distance_to(Vector2(d.x, d.z)) < float(d.r) + rig.dist * 0.6
+			rig.shake = 8.0 if near else 0.0
+
+
 ## Runs the simulation forward without rendering (demo / tests).
 func fast_forward(seconds: float) -> void:
 	for i in int(seconds / Cfg.TICK):
@@ -133,9 +154,11 @@ func _process(dt: float) -> void:
 			_tick()
 			_acc -= Cfg.TICK
 	if not _pending.is_empty():
+		_weather(_pending)
 		fx.handle(_pending)
 		sim_events.emit(_pending)
 		_pending = []
+	_env.fog_density = lerpf(_env.fog_density, _fog_goal, 1.0 - exp(-dt * 0.8))
 	_terrain_mat.set_shader_parameter("time_s", _t)
 	_water_mat.set_shader_parameter("time_s", _t)
 	_vegetation.set_time(_t)

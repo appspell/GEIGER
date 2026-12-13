@@ -10,6 +10,7 @@ var hf: Heightfield
 var selected := {} # robot id -> true
 var _rings := {} # id -> MeshInstance3D
 var _bars := {} # id -> MeshInstance3D
+var _ranks := {} # id -> [Label3D, key]
 var _markers: Array = [] # {node, mat, t}
 var _ring_mesh: TorusMesh
 var _ring_mat: StandardMaterial3D
@@ -86,6 +87,7 @@ func sync(dt: float, alpha: float, t: float) -> void:
 				bar.set_instance_shader_parameter("fill", TEAM[r.side])
 			bar.position = Vector3(x, g + 2.0, z)
 			bar.set_instance_shader_parameter("hp", r.hp / r.max_hp)
+	_sync_ranks(alpha)
 	_drop(_rings, seen_ring)
 	_drop(_bars, seen_bar)
 	for id in selected.keys():
@@ -102,6 +104,45 @@ func sync(dt: float, alpha: float, t: float) -> void:
 		(m.node as Node3D).scale = Vector3(1, 0.4, 1) * lerpf(1.6, 0.4, k)
 		var c: Color = (m.mat as StandardMaterial3D).albedo_color
 		(m.mat as StandardMaterial3D).albedo_color = Color(c, 1.0 - k)
+
+
+## Veteran marks over robots: gold chevrons for combat ranks, green crosses
+## for capture ranks.
+func _sync_ranks(alpha: float) -> void:
+	var seen := {}
+	for r in world.robots:
+		if not r.alive:
+			continue
+		var cr: int = r.combat_rank()
+		var kr: int = r.capture_rank()
+		if cr == 0 and kr == 0:
+			continue
+		seen[r.id] = true
+		var e: Array = _ranks.get(r.id, [])
+		var key := "%d%d" % [cr, kr]
+		if e.is_empty():
+			var l := Label3D.new()
+			l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+			l.no_depth_test = true
+			l.font_size = 56
+			l.pixel_size = 0.005
+			l.outline_size = 10
+			l.outline_modulate = Color(0, 0, 0, 0.8)
+			add_child(l)
+			e = [l, ""]
+			_ranks[r.id] = e
+		var label: Label3D = e[0]
+		if e[1] != key:
+			e[1] = key
+			label.text = "▲".repeat(cr) + (" " if cr > 0 and kr > 0 else "") + "+".repeat(kr)
+			label.modulate = Color("#ffd35a") if cr >= kr else Color("#8dff6a")
+		var x := lerpf(r.px, r.x, alpha)
+		var z := lerpf(r.pz, r.z, alpha)
+		label.position = Vector3(x, hf.ground(x, z) + 2.25, z)
+	for id in _ranks.keys():
+		if not seen.has(id):
+			_ranks[id][0].queue_free()
+			_ranks.erase(id)
 
 
 func _drop(nodes: Dictionary, keep: Dictionary) -> void:

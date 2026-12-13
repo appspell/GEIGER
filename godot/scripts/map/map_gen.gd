@@ -70,19 +70,23 @@ static func _clear_disk(m: GameMap, cx: int, cy: int, r: float) -> void:
 			m.height[m.idx(x, y)] = 0.0
 
 
-## Every structure must be reachable on foot; carve symmetric corridors if not.
+## Every structure must be reachable by legs (no rocks) and by tracks (no
+## water); carve symmetric flat corridors where either cannot get through.
 static func _connect(m: GameMap) -> bool:
 	var home: GData.Struct = null
 	for s in m.structures:
 		if s.home == 0:
 			home = s
 	var n := m.w * m.h
-	for pass_i in 12:
-		var seen := m.reachable(home.tx + 1, home.ty, "walker")
+	for pass_i in 24:
 		var missing: GData.Struct = null
-		for s in m.structures:
-			if not _pad_reachable(m, s, seen):
-				missing = s
+		for ch in ["walker", "tracks"]:
+			var seen := m.reachable(home.tx + 1, home.ty, ch)
+			for s in m.structures:
+				if not _pad_reachable(m, s, seen):
+					missing = s
+					break
+			if missing:
 				break
 		if missing == null:
 			return true
@@ -97,7 +101,7 @@ static func _connect(m: GameMap) -> bool:
 					a.set_point_solid(Vector2i(x, y), true)
 				else:
 					var t := m.tiles[i]
-					a.set_point_weight_scale(Vector2i(x, y), 6.0 if t == Cfg.Tile.WALL else (4.0 if t == Cfg.Tile.CHASM else 1.0))
+					a.set_point_weight_scale(Vector2i(x, y), 6.0 if t == Cfg.Tile.WALL else (4.0 if t == Cfg.Tile.CHASM else (3.0 if t == Cfg.Tile.ROUGH else 1.0)))
 		var path := a.get_id_path(Vector2i(home.tx + 1, home.ty), Vector2i(missing.tx + 1, missing.ty))
 		if path.is_empty():
 			return false
@@ -105,9 +109,9 @@ static func _connect(m: GameMap) -> bool:
 			for k in [m.idx(p.x, p.y), n - 1 - m.idx(p.x, p.y)]:
 				if m.blocked[k]:
 					continue
-				if m.tiles[k] == Cfg.Tile.WALL or m.tiles[k] == Cfg.Tile.CHASM:
-					m.tiles[k] = Cfg.Tile.ROUGH
-					m.height[k] = 0.12
+				if m.tiles[k] != Cfg.Tile.FLAT:
+					m.tiles[k] = Cfg.Tile.FLAT
+					m.height[k] = 0.0
 	return false
 
 

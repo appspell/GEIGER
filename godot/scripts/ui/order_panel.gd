@@ -79,7 +79,13 @@ func refresh() -> bool:
 		core = core or r.design.core
 	_hp.value = 100.0 * hp / maxf(mx, 1.0)
 	if rs.size() == 1:
-		_title.text = "%s · %s" % [Cfg.design_name(rs[0].design), Command.ORDER_LABEL[rs[0].order.kind]]
+		var r: GData.Robot = rs[0]
+		var vet := ""
+		if r.combat_rank() > 0:
+			vet += " · Combat %d" % r.combat_rank()
+		if r.capture_rank() > 0:
+			vet += " · Capture %d" % r.capture_rank()
+		_title.text = "%s · %s%s" % [Cfg.design_name(r.design), Command.ORDER_LABEL[r.order.kind], vet]
 	else:
 		_title.text = "%d robots" % rs.size()
 	for k in _btns:

@@ -23,6 +23,7 @@ var _pinch_yaw := 0.0
 var _rmb := false
 var blocker: Callable # (screen_pos) -> bool: true when a UI panel is under the point
 var _blocked := false
+var shake := 0.0 # seconds of ground tremor left
 var orbit := 0.0 # idle spin speed behind menus, radians per second
 
 
@@ -157,3 +158,7 @@ func _process(dt: float) -> void:
 	var r := cos(pitch) * dist
 	cam.global_position = target + Vector3(sin(yaw) * r, h, cos(yaw) * r)
 	cam.look_at(target, Vector3.UP)
+	if shake > 0.0:
+		shake -= dt
+		var k := minf(1.0, shake) * 0.12
+		cam.global_position += Vector3(randf_range(-k, k), randf_range(-k, k), randf_range(-k, k))

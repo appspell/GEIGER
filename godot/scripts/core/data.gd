@@ -66,6 +66,14 @@ class Robot:
 	var alive := true
 	var born_at := 0.0
 	var detonate := false
+	var captures := 0 # finished captures this robot stood on
+	var kills := 0
+
+	func capture_rank() -> int:
+		return Cfg.rank(captures)
+
+	func combat_rank() -> int:
+		return Cfg.rank(kills)
 
 	func pos() -> Vector2:
 		return Vector2(x, z)
@@ -86,3 +94,4 @@ class Projectile:
 	var target := -1
 	var hit := false
 	var dmg := 0.0
+	var owner := -1 # robot id that fired, for kill credit

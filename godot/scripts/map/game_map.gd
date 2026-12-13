@@ -31,21 +31,31 @@ func passable(x: int, y: int, ch: String) -> bool:
 	var t := tiles[i]
 	if t == Cfg.Tile.WALL:
 		return false
-	if t == Cfg.Tile.CHASM:
-		return Cfg.CHASSIS[ch].chasm
-	return true
+	return terrain_speed(t, ch) > 0.0
 
 
 func passable_world(p: Vector2, ch: String) -> bool:
 	return passable(int(floor(p.x)), int(floor(p.y)), ch)
 
 
+## Speed multiplier of a chassis on a tile kind; 0 = cannot enter.
+static func terrain_speed(t: int, ch: String) -> float:
+	match t:
+		Cfg.Tile.WALL:
+			return 0.0
+		Cfg.Tile.ROUGH:
+			return Cfg.CHASSIS[ch].rough
+		Cfg.Tile.CHASM:
+			return Cfg.CHASSIS[ch].water
+	return 1.0
+
+
 func tile_cost(x: int, y: int, ch: String) -> float:
-	return 1.0 / Cfg.CHASSIS[ch].rough if tile_at(x, y) == Cfg.Tile.ROUGH else 1.0
+	return 1.0 / maxf(terrain_speed(tile_at(x, y), ch), 0.05)
 
 
 func speed_mul(p: Vector2, ch: String) -> float:
-	return Cfg.CHASSIS[ch].rough if tile_at(int(floor(p.x)), int(floor(p.y))) == Cfg.Tile.ROUGH else 1.0
+	return maxf(terrain_speed(tile_at(int(floor(p.x)), int(floor(p.y))), ch), 0.3)
 
 
 func nearest_passable(x: int, y: int, ch: String, max_r := 6) -> Vector2i:

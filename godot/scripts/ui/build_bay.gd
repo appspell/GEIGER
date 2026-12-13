@@ -1,22 +1,24 @@
 class_name BuildBay
 extends PanelContainer
-## Robot assembly bay, opened by tapping one of your bases. Same rules as the
-## web build: one chassis, any subset of the three weapons, optional charge and
-## computer, valid with a weapon or a charge. Stays open after BUILD.
+## Robot assembly bay, opened by tapping one of your bases: one chassis, any
+## subset of the three weapons, optional charge and computer, valid with a
+## weapon or a charge. Parts come from factory stock first; missing ones cost
+## credits at a markup. Lance, charge and computer need a factory of their
+## type. Stays open after BUILD.
 
 signal built(r: GData.Robot)
 signal closed()
 signal failed(msg: String)
 
 const HELP := {
-	"walker": "STRIDER legs: cheapest chassis. Slow, but crosses rubble almost at full speed.",
-	"tracks": "CRAWLER tracks: heaviest armour. Quick on open ground, very slow on rubble.",
-	"hover": "SKIMMER jets: fastest, and flies over water. Fragile.",
+	"walker": "STRIDER legs: cheapest and slowest. Wade through water, but cannot climb rocky ground.",
+	"tracks": "CRAWLER tracks: heaviest armour, faster. Crawl over rocks slowly, cannot enter water.",
+	"hover": "SKIMMER jets: fastest, cross rocks and water alike. Thin armour.",
 	"cannon": "AUTOCANNON: cheap, short range (4), steady fire.",
 	"rocket": "ROCKETS: long range (6.5), hits a small area, slow reload.",
-	"laser": "LANCE: instant beam, high damage, range 5. Expensive.",
-	"core": "FUSION CHARGE: a walking bomb. Blows up next to enemies, wiping every robot within 3.6 tiles (yours too) and neutralising nearby buildings.",
-	"circuit": "TARGETING COMPUTER: +25% hit chance, +0.5 range, focuses the weakest enemy.",
+	"laser": "LANCE: instant beam, high damage, range 5. Needs a Lance factory.",
+	"core": "FUSION CHARGE: a walking bomb. Blows up next to enemies, wiping every robot within 3.6 tiles (yours too) and neutralising nearby buildings. Needs a Fusion factory.",
+	"circuit": "TARGETING COMPUTER: +25% hit chance, +0.5 range, focuses the weakest enemy. Needs a Circuits factory.",
 	"capture": "CAPTURE: takes the nearest factory or base you do not own.",
 	"hunt": "HUNT: chases the nearest enemy robot.",
 	"assault": "ASSAULT: marches on enemy bases.",
@@ -26,6 +28,7 @@ const HELP := {
 const SHORT := {"cannon": "Cannon", "rocket": "Rockets", "laser": "Lance"}
 
 static var last_design := GDesign.make("walker", ["cannon"])
+static var debug_design: GDesign = null
 static var last_order := "capture"
 
 var w: World
@@ -43,7 +46,7 @@ var _toggles: Array = [] # [button, Callable on]
 func _init(p_world: World, p_base: GData.Struct) -> void:
 	w = p_world
 	base = p_base
-	design = last_design.copy()
+	design = (debug_design if debug_design else last_design).copy()
 	after = last_order
 
 
@@ -137,7 +140,11 @@ func refresh() -> bool:
 	last_order = after
 	_preview.show_design(design, w.factions[0])
 	var st := Cfg.stats(design)
-	var total := int(Cfg.design_total(design))
+	var q := Cfg.quote(w.res[0], design)
+	var from_stock := 0.0
+	for k in q.parts:
+		from_stock += q.parts[k]
+	var credits := ceili(q.credits - 1e-4)
 	_stats.text = "HP %d   SPEED %.1f   DMG %.1f/s   RANGE %s" % [st.max_hp, st.speed, st.dps, ("%.1f" % st.range) if st.range > 0 else "–"]
 	var have: PackedStringArray = []
 	for k in Cfg.RES_KINDS:
@@ -148,13 +155,17 @@ func refresh() -> bool:
 	var valid := Cfg.is_valid(design)
 	var afford := Cfg.can_afford(w.res[0], design)
 	var cap := w.alive_count(0) >= Cfg.ROBOT_CAP
-	_go.disabled = not valid or not afford or cap
+	var need := Cfg.missing_licences(design, w.licences(0))
+	_go.disabled = not valid or not afford or cap or not need.is_empty()
+	var price := "%d parts + %d credits" % [int(from_stock), credits] if from_stock > 0 else "%d credits" % credits
 	if not valid:
 		_go.text = "Add a weapon or a charge"
+	elif not need.is_empty():
+		_go.text = "Capture a %s factory first" % Cfg.PART_LABELS[need[0]]
 	elif cap:
 		_go.text = "Unit cap %d reached" % Cfg.ROBOT_CAP
 	elif not afford:
-		_go.text = "Need %d credits" % total
+		_go.text = "Need %s" % price
 	else:
-		_go.text = "BUILD  ·  %d" % total
+		_go.text = "BUILD  ·  %s" % price
 	return base.owner == 0

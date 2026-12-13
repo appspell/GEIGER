@@ -90,7 +90,7 @@ static func _move(w: World, r: GData.Robot, dt: float) -> void:
 	var want := atan2(d.y, d.x)
 	r.heading = _turn(r.heading, want, (4.0 if ch == "tracks" else 8.0) * dt)
 	var align := maxf(0.0, cos(ang_diff(r.heading, want)))
-	var v := r.speed * m.speed_mul(r.pos(), ch) * (align * align if ch == "tracks" else 0.4 + 0.6 * align)
+	var v := r.speed * m.speed_mul(r.pos(), ch) * w.hazards.speed_mul(r.pos()) * (align * align if ch == "tracks" else 0.4 + 0.6 * align)
 	var step := minf(dist, v * dt)
 	var n := r.pos() + d / dist * step
 	if m.passable_world(n, ch):

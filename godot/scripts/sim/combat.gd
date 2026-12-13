@@ -3,8 +3,9 @@ extends RefCounted
 ## Targeting, firing, projectiles, base turrets and the fusion blast.
 
 
-static func weapon_range(r: GData.Robot, i: int) -> float:
-	return Cfg.WEAPONS[r.design.weapons[i]].range + (Cfg.CIRCUIT.range if r.design.circuit else 0.0)
+static func weapon_range(r: GData.Robot, i: int, w: World = null) -> float:
+	var base: float = Cfg.WEAPONS[r.design.weapons[i]].range + (Cfg.CIRCUIT.range if r.design.circuit else 0.0)
+	return base * (w.hazards.range_mul() if w else 1.0)
 
 
 static func max_range(r: GData.Robot) -> float:
@@ -45,13 +46,15 @@ static func nearest_enemy(w: World, r: GData.Robot, within := INF) -> GData.Robo
 
 
 static func fire(w: World, r: GData.Robot, dt: float) -> void:
-	var acc := Cfg.BASE_ACCURACY + (Cfg.CIRCUIT.acc if r.design.circuit else 0.0)
+	var rank := r.combat_rank()
+	var acc := Cfg.BASE_ACCURACY + (Cfg.CIRCUIT.acc if r.design.circuit else 0.0) + rank * Cfg.COMBAT_RANK_ACC
+	var dmg_mul := 1.0 + rank * Cfg.COMBAT_RANK_DMG
 	r.target = -1
 	for i in r.design.weapons.size():
 		r.cooldowns[i] -= dt
 		var kind: String = r.design.weapons[i]
 		var spec: Dictionary = Cfg.WEAPONS[kind]
-		var t := pick_target(w, r, weapon_range(r, i))
+		var t := pick_target(w, r, weapon_range(r, i, w))
 		if t == null:
 			continue
 		r.target = t.id
@@ -63,7 +66,7 @@ static func fire(w: World, r: GData.Robot, dt: float) -> void:
 		if spec.proj_speed == 0.0:
 			w.emit("shot", {"weapon": kind, "from": r.id, "x": r.x, "z": r.z, "tx": t.x, "tz": t.z, "hit": hit, "side": r.side})
 			if hit:
-				damage(w, t, spec.dmg)
+				damage(w, t, spec.dmg * dmg_mul, r.id)
 			continue
 		var d := r.pos().distance_to(t.pos())
 		var dur := maxf(0.05, d / spec.proj_speed)
@@ -81,17 +84,18 @@ static func fire(w: World, r: GData.Robot, dt: float) -> void:
 		p.dur = dur
 		p.target = t.id
 		p.hit = hit
-		p.dmg = spec.dmg
+		p.dmg = spec.dmg * dmg_mul
+		p.owner = r.id
 		w.projectiles.append(p)
 		w.emit("shot", {"weapon": kind, "from": r.id, "x": r.x, "z": r.z, "tx": aim.x, "tz": aim.y, "hit": hit, "side": r.side})
 
 
-static func damage(w: World, r: GData.Robot, dmg: float) -> void:
+static func damage(w: World, r: GData.Robot, dmg: float, src := -1) -> void:
 	if not r.alive:
 		return
 	r.hp -= dmg
 	if r.hp <= 0.0:
-		w.kill(r)
+		w.kill(r, src)
 
 
 static func update_projectiles(w: World, dt: float) -> void:
@@ -106,12 +110,12 @@ static func update_projectiles(w: World, dt: float) -> void:
 		w.emit("impact", {"weapon": p.weapon, "x": p.p.x, "z": p.p.y, "hit": p.hit})
 		var t := w.robot(p.target)
 		if p.hit and t and t.pos().distance_to(p.p) < 1.0:
-			damage(w, t, p.dmg)
+			damage(w, t, p.dmg, p.owner)
 		var splash: float = Cfg.WEAPONS[p.weapon].splash
 		if splash > 0.0:
 			for e in w.robots:
 				if e.alive and e.side != p.side and e.id != p.target and e.pos().distance_to(p.p) <= splash:
-					damage(w, e, p.dmg * 0.5)
+					damage(w, e, p.dmg * 0.5, p.owner)
 	w.projectiles = keep
 
 
