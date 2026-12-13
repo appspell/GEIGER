@@ -45,3 +45,37 @@ The curated skill catalog was inspected; it has Figma/web tooling but no native 
 - Godot Forward+ screenshots and a short live AI demo captured. No simulation cost/stat changes.
 - User feedback on first preview: materials look flat and insufficiently visible. Corrective work in progress: unique 512px weathered armour material sets for each faction; larger material features; fog/lighting/tonemapping and effects. Do not treat first preview as approved final art.
 - User requested HDR. Distinguish HDR internal rendering/tonemapping from HDR monitor output and from true radiance HDRI files. Generated PNG sheets are LDR images.
+
+## 2026-12-12 — Claude: playable Godot build on iOS and Android
+
+Commits `3300655` (Codex's material revision finished and committed), `0233461` (UI port), and the follow-up commit with this entry.
+
+### Done
+
+- Codex's uncommitted second material pass was committed as is. The import error `p_image.is_null()` came from the editor log trying to draw a warning icon for `request_hdr_output`; `rendering/viewport/hdr_2d=true` silences it. Headless runs still warn that HDR output is unsupported; harmless.
+- Gameplay UI ported from the web build (`src/game.ts`, `src/ui/*`), same rules, no rebalancing:
+  - `scripts/game/match.gd` owns one battlefield and the fixed-step loop (moved out of `main.gd`); `main.gd` is now app flow plus debug flags.
+  - `scripts/game/picker.gd` (ray vs heightfield, screen-space robot/structure pick), `scripts/game/command.gd` (tap → select / move / hunt / capture / guard, same as `Game.tap`).
+  - `scripts/ui/`: `ui_theme.gd` (sizes in physical points: 44 pt taps on phones, fixed scale 1.2 on desktop), `hud.gd`, `minimap.gd`, `build_bay.gd` + `robot_preview.gd` (preview uses `RobotFactory.build`, own World3D, renders only while visible), `order_panel.gd` (Detonate needs a second tap), `menus.gd` (Calm/Normal start, pause, victory/defeat), `game_ui.gd` (one panel at a time, safe-area margins, `blocks()` so the camera ignores touches on panels).
+  - `camera_rig.gd` ignores emulated mouse events (`DEVICE_ID_EMULATION`) so a touch is handled once; has `blocker` and `orbit`.
+- Combat is now drawn: `scripts/render/fx_views.gd` (shells, rockets with smoke, lance beams, impacts, wreck explosions, fusion blast, short omni flashes capped at 4).
+- `scripts/render/selection_views.gd` + `shaders/hp_bar.gdshader`: selection rings, health bars (instance uniforms), order markers.
+- Snow: `shaders/snowflake.gdshader` — round soft flakes that fade near the camera (the old square billboard filled the screen when zoomed in).
+- Footprints and treads: `scripts/render/track_marks.gd` — two ring-buffered MultiMeshes of flat geometry (no textures), tilted to the slope; walkers stamp one print per step, crawlers two strips, skimmers nothing; snow marks darker/bluer and last 45 s, earth 22 s.
+- Walk animation: the gait now advances by distance walked divided by the model's stride (`RobotFactory._stride`, computed from hip height and swing), with smoothed speed; feet no longer slide or run faster than the robot moves.
+- Export: `godot/export_presets.cfg` has iOS (team 27GHRLJJZ5, `com.appspell.geiger`, development) and Android (arm64, debug keystore `~/.android/debug.keystore`, no Gradle). Godot 4.8 demands Android build-tools 36.1.0; instead of downloading, Godot's editor settings point to `~/Library/Application Support/Godot/android-sdk-overlay`, symlinks to the real SDK where `build-tools/36.1.0 → 37.0.0`. Java: Android Studio's JBR.
+
+### Verified
+
+- `sim_test.gd -- 20 2` and `art_test.gd` (360 builds) pass.
+- `--ui=playtest` plays the opening through real taps: open base → build → tap robot → tap factory → captured.
+- `--ui=tracks` (robots of each chassis walking) checked on a winter map: tread marks visible.
+- Android emulator Pixel 9 Pro (Vulkan Mobile): start menu, DEPLOY, tap base opens bay, BUILD, robot walks and captures. Found and fixed: threat bar glyphs missing from the Android font (now text "Threat n/5").
+- iPhone 15 Pro Max: installed and launched; not yet played on device by Claude (no screen capture from devicectl).
+
+### Pending
+
+- Sound and music (none in Godot yet).
+- macOS export preset.
+- Footprints on grass are subtle at default zoom; consider larger prints for the biped factions.
+- Remaining procedural materials (`building_mats.gd`, `RobotParts.paint` noise) still to replace with generated textures.

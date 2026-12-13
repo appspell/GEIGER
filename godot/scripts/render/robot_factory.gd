@@ -70,7 +70,21 @@ static func build(d: GDesign, side: int, faction_id: String) -> Dictionary:
 		P.cyl(can, 0.075, 0.075, 0.025, mats.steel, Vector3(0, -0.1, 0))
 		turret.add_child(can)
 		core_glow = P.cyl(can, 0.073, 0.073, 0.1, P.glow(Color("#7dff3a"), 3.0).duplicate())
-	return {"root": root, "body": body, "turret": turret, "legs": legs, "flames": flames, "core": core_glow, "deck": deck}
+	return {"root": root, "body": body, "turret": turret, "legs": legs, "flames": flames, "core": core_glow, "deck": deck, "stride": _stride(d.chassis, f.legs) * root.scale.x}
+
+
+## Ground covered by one full gait cycle, in model units, from the leg geometry
+## and swing used in animate(): feet stay planted instead of sliding.
+static func _stride(chassis: String, legs: String) -> float:
+	if chassis != "walker":
+		return 1.0
+	match legs:
+		"biped", "digi":
+			return 4.0 * 0.46 * sin(BIPED_SWING) # two steps, hip height 0.46
+		"stilt":
+			return 2.0 * 2.0 * 0.57 * sin(SPLAY_SWING) # foot radius 0.57
+		_:
+			return 2.0 * 2.0 * 0.56 * sin(SPLAY_SWING)
 
 
 static func _arm(n: Node3D, side: int, weapon: String, m: Dictionary, mount: Vector3, faction: String) -> void:
@@ -263,22 +277,28 @@ static func _hover(st: Node3D, body: Node3D, flames: Array, m: Dictionary, facti
 	return 0.35
 
 
+const BIPED_SWING := 0.38
+const SPLAY_SWING := 0.2
+
+
 ## Walk/idle animation shared by the battlefield and the assembly preview.
+## `phase` is the gait cycle in radians (one TAU per `stride` of ground);
+## `speed` only blends the swing in and out when starting and stopping.
 static func animate(rm: Dictionary, t: float, speed: float, phase: float) -> void:
-	var k := minf(1.0, speed)
+	var k := clampf(speed / 0.25, 0.0, 1.0)
 	var body: Node3D = rm.body
 	for i in rm.legs.size():
 		var L: Dictionary = rm.legs[i]
 		var n: Node3D = L.node
 		if L.kind == "biped":
-			var ph = phase * 0.6 + i * PI
-			n.rotation.z = sin(ph) * 0.38 * k
+			var ph: float = phase + i * PI
+			n.rotation.z = sin(ph) * BIPED_SWING * k
 			(L.knee as Node3D).rotation.z = -maxf(0.0, cos(ph)) * 0.6 * k
 		else:
-			var ph = phase * 0.8 + (i % 2) * PI
-			n.rotation = Vector3(0, L.yaw + sin(ph) * 0.2 * k, maxf(0.0, cos(ph)) * 0.22 * k)
+			var ph: float = phase + (i % 2) * PI
+			n.rotation = Vector3(0, L.yaw + sin(ph) * SPLAY_SWING * k, maxf(0.0, cos(ph)) * 0.22 * k)
 	if rm.legs.size() > 0:
-		body.position.y = absf(sin(phase * 0.6)) * 0.025 * k
+		body.position.y = absf(sin(phase)) * 0.025 * k
 	for fl in rm.flames:
 		body.position.y = 0.08 + sin(t * 3.0 + phase) * 0.03
 		fl.scale = Vector3(1, 0.7 + randf() * 0.6, 1)

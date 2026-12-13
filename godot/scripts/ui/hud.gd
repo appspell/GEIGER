@@ -101,4 +101,4 @@ func _process(_dt: float) -> void:
 	_units.text = "Robots %d/%d" % [w.alive_count(0), Cfg.ROBOT_CAP]
 	var bars := maxi(1, roundi(director.skill * 5.0))
 	var arrow := " ▲" if director.trend > 0 else (" ▼" if director.trend < 0 else "")
-	_threat.text = "Threat %s%s%s" % ["▮".repeat(bars), "▯".repeat(5 - bars), arrow]
+	_threat.text = "Threat %d/5%s" % [bars, arrow]

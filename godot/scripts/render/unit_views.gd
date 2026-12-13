@@ -17,14 +17,18 @@ func sync(alpha: float, dt: float, t: float) -> void:
 		if v.is_empty():
 			var model := RobotFactory.build(r.design, r.side, world.factions[r.side])
 			add_child(model.root)
-			v = {"model": model, "phase": randf() * TAU, "last": Vector2(r.x, r.z)}
+			v = {"model": model, "phase": randf() * TAU, "last": Vector2(r.x, r.z), "speed": 0.0}
 			_views[r.id] = v
 		var x := lerpf(r.px, r.x, alpha)
 		var z := lerpf(r.pz, r.z, alpha)
 		var moved := Vector2(x, z).distance_to(v.last)
 		v.last = Vector2(x, z)
-		var speed := moved / dt if dt > 0.0 else 0.0
-		v.phase += speed * dt * 9.0
+		# smoothed so frame-time jitter does not stutter the legs
+		var inst := moved / dt if dt > 0.0 else 0.0
+		v.speed = lerpf(v.speed, inst, 1.0 - exp(-dt * 12.0)) if dt > 0.0 else 0.0
+		var speed: float = v.speed
+		# the gait advances by distance walked, so feet stay planted at any speed
+		v.phase += moved / maxf(m_stride(v), 0.05) * TAU
 		var m: Dictionary = v.model
 		(m.root as Node3D).position = Vector3(x, hf.ground(x, z), z)
 		(m.body as Node3D).rotation.y = -r.heading
@@ -34,6 +38,10 @@ func sync(alpha: float, dt: float, t: float) -> void:
 		if not seen.has(id):
 			_views[id].model.root.queue_free()
 			_views.erase(id)
+
+
+func m_stride(v: Dictionary) -> float:
+	return float(v.model.get("stride", 1.0))
 
 
 ## Centre of the largest cluster of robots (for the demo camera).

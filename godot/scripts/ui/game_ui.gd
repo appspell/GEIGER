@@ -38,7 +38,7 @@ func _ready() -> void:
 	_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(_frame)
 	var layer := Control.new()
-	layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.mouse_filter = Control.MOUSE_FILTER_IGNORE # Control defaults to STOP and would eat every map tap
 	_frame.add_child(layer)
 	hud = Hud.new(m.world, m.ai.director)
 	hud.set_anchors_preset(Control.PRESET_TOP_WIDE)

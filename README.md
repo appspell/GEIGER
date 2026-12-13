@@ -13,7 +13,7 @@ enemy base.
 | Status | main line, playable | first prototype, playable |
 | Renderer | Godot 4.8 Forward+ (desktop), Mobile (phones) | three.js in a Capacitor WebView |
 | Player controls | touch and mouse: assembly bay with 3D preview, selection, orders, minimap, menus | same |
-| Platforms | iOS export preset; Android and macOS presets pending | iOS, Android, macOS (Mac Catalyst) |
+| Platforms | iOS and Android presets (debug-signed); macOS preset pending | iOS, Android, macOS (Mac Catalyst) |
 | Not yet ported | sound and music | — |
 
 The Godot build replaces the web prototype.
@@ -98,6 +98,12 @@ DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer godot --headless --path
 
 ```bash
 xcrun devicectl device install app --device <device-id> build/ios/GEIGER.ipa
+```
+
+Android APK (needs the SDK, Android Studio's JBR and `~/.android/debug.keystore` in Godot's editor settings):
+
+```bash
+godot --headless --path godot --export-debug Android ../build/android/GEIGER.apk
 ```
 
 After adding a file with a new `class_name`, run `godot --headless --path godot --import` once.

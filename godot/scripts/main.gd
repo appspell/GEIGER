@@ -96,6 +96,39 @@ func _debug_ui(kind: String) -> void:
 			ui.show_pause()
 		"playtest":
 			_playtest()
+		"tracks":
+			_walk_test()
+
+
+## Robots of every chassis walk off together: checks gait, footprints and treads.
+func _walk_test() -> void:
+	var m := match_node
+	var w := m.world
+	var base: GData.Struct = w.bases_of(0)[0]
+	w.res[0].general = 500.0
+	var ids: Array = []
+	for ch in ["walker", "tracks", "walker", "tracks"]:
+		var r = w.build(0, GDesign.make(ch, ["cannon"]), base.id)
+		if r is GData.Robot:
+			ids.append(r.id)
+	var goal := Vector2(base.tx + 14, base.ty - 14)
+	for id in ids:
+		var r := w.robot(id)
+		var p := w.map.nearest_passable(int(goal.x), int(goal.y), r.design.chassis, 4)
+		w.set_order(r, GData.Order.make("move", p.x + 0.5, p.y + 0.5))
+	m.time_scale = 1.5
+	m.rig.dist = 11.0
+	while true:
+		var c := Vector3.ZERO
+		var n := 0
+		for id in ids:
+			var r := w.robot(id)
+			if r:
+				c += Vector3(r.x, 0, r.z)
+				n += 1
+		if n > 0:
+			m.rig.target = m.rig.target.lerp(c / n - Vector3(-1.5, 0, 1.5), 0.1)
+		await get_tree().process_frame
 
 
 ## Plays the opening through the same taps a player would make.

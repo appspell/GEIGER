@@ -18,6 +18,8 @@ var units: UnitViews
 var structs: StructureViews
 var fx: FxViews
 var marks: SelectionViews
+var tracks: TrackMarks
+var season_map: Seasons
 var paused := true
 var time_scale := 1.0
 var _terrain_mat: ShaderMaterial
@@ -49,6 +51,12 @@ func setup(p_seed: int, p_level: String) -> void:
 	units.world = world
 	units.hf = hf
 	add_child(units)
+	tracks = TrackMarks.new()
+	tracks.world = world
+	tracks.hf = hf
+	tracks.seasons = season_map
+	tracks.setup(EnvBuilder.is_mobile())
+	add_child(tracks)
 	fx = FxViews.new()
 	fx.world = world
 	fx.hf = hf
@@ -91,7 +99,7 @@ func _build_ground(map: GameMap) -> void:
 	_water_mat.set_shader_parameter("corner_season", corner)
 	_water_mat.set_shader_parameter("map_size", Vector2(map.w, map.h))
 	add_child(TerrainBuilder.build_water(map, _water_mat))
-	var season_map := Seasons.new()
+	season_map = Seasons.new()
 	season_map.corner = corner
 	season_map.size = Vector2(map.w, map.h)
 	_vegetation = Vegetation.new()
@@ -135,4 +143,5 @@ func _process(dt: float) -> void:
 	units.sync(alpha, dt if live else 0.0, _t)
 	structs.sync(_t)
 	fx.sync(dt, alpha)
+	tracks.sync(dt if live else 0.0, alpha)
 	marks.sync(dt, alpha, _t)

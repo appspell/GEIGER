@@ -209,12 +209,9 @@ func _build_snow(m: GameMap, seasons: Seasons, mobile: bool) -> void:
 		pm.turbulence_noise_strength = 0.6
 		snow.process_material = pm
 		var q := QuadMesh.new()
-		q.size = Vector2(0.06, 0.06)
-		var flake := StandardMaterial3D.new()
-		flake.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-		flake.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		flake.albedo_color = Color(0.95, 0.96, 1.0, 0.85)
-		flake.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		q.size = Vector2(0.07, 0.07)
+		var flake := ShaderMaterial.new()
+		flake.shader = load("res://shaders/snowflake.gdshader")
 		q.material = flake
 		snow.draw_pass_1 = q
 		snow.position = Vector3(p.x, 10, p.y)
