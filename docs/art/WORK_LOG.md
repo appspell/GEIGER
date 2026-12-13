@@ -165,3 +165,13 @@ Baseline: `06d9190`. Scope is art/rendering only; keep Claude's economy, AI, con
 - Final scene captures and a short updated gameplay clip are being recorded; record their filenames in the next checkpoint. PNGs are real Godot renders, not generated concepts.
 - Headless editor may log `p_image.is_null()` while displaying its unsupported-HDR warning; the graphical editor import and game runs have no corresponding runtime material errors.
 - Follow-up during snow review: atlas extraction now excludes a 2-pixel boundary, avoiding neighbouring-map pixels in tiled normal/albedo textures. Re-extracted the existing source sheets; no regenerated or painted surface data. This removes the thin grid lines visible in the earlier winter screenshot.
+
+### Captured review evidence
+
+- `349cac0` contains the merge/material/VFX corrections. Follow-up corrects movie-mode detection to the actual `--write-movie` command-line flag (the attempted Engine helper is unavailable in this 4.8 build). Main scene subsequently rendered successfully in Forward+ and Mobile.
+- `42-restored-faction-models.png`, `43-faction-tracks.png`, `44-faction-hover.png`: four factions, three chassis, full weapon/core/circuit loadouts, equal review lighting.
+- `45-restored-faction-buildings.png`: actual restored roofs and four architecture variants.
+- `46-gameplay-materials.png`: live four-faction match after 360 simulated seconds, seed 894345.
+- `47-winter-mobile-materials.png`: Mobile renderer, snow and chimney sprites, bitmap ground; removed atlas seams confirmed visually.
+- `48-bay-materials.png`: actual gameplay assembly UI with the shared, repaired model builder.
+- Re-ran art and effect tests after texture extraction: 360 designs, no failures; particle lifecycle/limits/alpha tests, no failures. Graphical game logs for the final captures contain no script/shader errors.

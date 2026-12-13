@@ -19,7 +19,7 @@ func _ready() -> void:
 		var kv := a.trim_prefix("--").split("=", true, 1)
 		_args[kv[0]] = kv[1] if kv.size() > 1 else ""
 	# PNG/video reviews target SDR. The live game still requests native HDR.
-	if _args.has("shot") or Engine.is_movie_writer_active():
+	if _args.has("shot") or OS.get_cmdline_args().has("--write-movie"):
 		get_window().hdr_output_requested = false
 	_seed = int(_args.get("seed", str(randi() % 999999 + 1)))
 	_new_match(_seed)
