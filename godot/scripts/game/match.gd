@@ -10,7 +10,7 @@ const SEASON_ID := {"winter": 0, "spring": 1, "summer": 2, "autumn": 3}
 var seed := 1
 var level := "adaptive"
 var world: World
-var ai: Commander
+var ais: Array = [] # Commander for each computer side (1..3)
 var player_ai: Commander # only in AI-vs-AI demo
 var hf: Heightfield
 var rig: CameraRig
@@ -41,7 +41,7 @@ func setup(p_seed: int, p_level: String) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed
 	world.factions = Factions.draw(rng)
-	ai = Commander.new(world, 1, level)
+	_make_ais()
 	hf = Heightfield.new(map, 3 if EnvBuilder.is_mobile() else 4)
 	_env = EnvBuilder.build(self).env
 	_fog0 = _env.fog_density
@@ -79,7 +79,18 @@ func setup(p_seed: int, p_level: String) -> void:
 ## Re-creates the enemy commander; only valid before the first tick.
 func set_level(p_level: String) -> void:
 	level = p_level
-	ai = Commander.new(world, 1, level)
+	_make_ais()
+
+
+func _make_ais() -> void:
+	ais.clear()
+	for sd in range(1, Cfg.SIDES):
+		ais.append(Commander.new(world, sd, level))
+
+
+## Director of the first rival: drives the threat meter and newcomer hints.
+func director() -> Director:
+	return ais[0].director
 
 
 func focus_home() -> void:
@@ -89,7 +100,7 @@ func focus_home() -> void:
 
 
 func _build_ground(map: GameMap) -> void:
-	var seasons := Factions.quadrant_seasons(world.factions[0], world.factions[1])
+	var seasons := Factions.quadrant_seasons(world.factions)
 	var corner := Vector4(SEASON_ID[seasons[0]], SEASON_ID[seasons[1]], SEASON_ID[seasons[2]], SEASON_ID[seasons[3]])
 	_terrain_mat = ShaderMaterial.new()
 	_terrain_mat.shader = load("res://shaders/terrain.gdshader")
@@ -139,7 +150,8 @@ func fast_forward(seconds: float) -> void:
 func _tick() -> void:
 	if player_ai:
 		player_ai.update(Cfg.TICK)
-	ai.update(Cfg.TICK)
+	for a in ais:
+		a.update(Cfg.TICK)
 	world.step()
 	_pending.append_array(world.events)
 	world.events.clear()

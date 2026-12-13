@@ -46,14 +46,73 @@ func update(dt: float) -> void:
 	spared.clear()
 	if tune.spare_home or director.stuck:
 		for s in _w.map.structures:
-			if s.home == 1 - side:
+			if s.home == 0 and side != 0: # mercy is for the human player only
 				spared[s.id] = true
 	_t = tune.think
 	_waited += tune.think
 	_try_build(tune)
+	_defend(tune)
 	if _review_t <= 0.0:
 		_review_t = 6.0
+		_pick_focus(tune)
 		_review(tune)
+
+
+## Chooses which enemy to go after: the weakest nearby rival, except that a
+## human who is ahead draws everyone's attention.
+func _pick_focus(tune: Dictionary) -> void:
+	var mine := _w.bases_of(side)
+	if mine.is_empty():
+		return
+	var me: Vector2 = mine[0].center()
+	var best := -1
+	var best_score := -INF
+	for e in _w.alive_sides():
+		if e == side:
+			continue
+		var strength := 0.0
+		var near := INF
+		for s in _w.map.structures:
+			if s.owner == e:
+				strength += 3.0 if s.kind == "base" else 1.0
+				near = minf(near, s.center().distance_to(me))
+		# vultures: finish the weakest neighbour so rivals drop out and the
+		# match moves towards an end; a leading human draws extra fire
+		var score := 1.0 / ((strength + 2.0) * (1.0 + near / 30.0))
+		if e == 0 and director.performance() > 0.55:
+			score *= 4.0
+		if e == 0:
+			# mercy for a struggling human; pressure on a leading one
+			if tune.peaceful or tune.spare_home or director.stuck:
+				score *= 0.05
+			else:
+				score *= 1.0 + tune.aggression * (1.5 if director.performance() > 0.55 else 0.6)
+		if score > best_score:
+			best_score = score
+			best = e
+	_w.focus[side] = best
+
+
+## Spends spare credits on citadel turret marks and factory towers, mostly
+## when under threat, so the computer defends like a player would.
+func _defend(tune: Dictionary) -> void:
+	var r: Dictionary = _w.res[side]
+	var threatened := _threatened()
+	for b in _w.bases_of(side):
+		if b.gun_level >= Cfg.GUN_LEVELS.size():
+			continue
+		var cost: float = Cfg.GUN_LEVELS[b.gun_level].cost
+		if (b == threatened and r.general >= cost + 8) or r.general >= cost + 60:
+			_w.upgrade_gun(side, b.id)
+			return
+	if r.general < 50 or _w.rng.next() > tune.aggression:
+		return
+	for s in _w.map.structures:
+		if s.kind == "factory" and s.owner == side and not s.tower:
+			for e in _w.robots:
+				if e.alive and e.side != side and e.pos().distance_to(s.center()) < 8.0:
+					_w.build_tower(side, s)
+					return
 
 
 func _mine() -> Array:
@@ -106,9 +165,12 @@ func _try_build(tune: Dictionary) -> void:
 
 func _pick_base(bases: Array) -> GData.Struct:
 	var enemy_home: GData.Struct = null
+	var target: int = _w.focus[side]
 	for s in _w.map.structures:
-		if s.home == 1 - side:
+		if s.kind == "base" and s.owner != side and s.owner >= 0 and (target < 0 or s.owner == target):
 			enemy_home = s
+	if enemy_home == null:
+		return bases[0]
 	var best: GData.Struct = bases[0]
 	var bd := INF
 	for b in bases:
@@ -137,9 +199,10 @@ func _order_for(r: GData.Robot, tune: Dictionary) -> String:
 		return "capture"
 	if _threatened() and count.call("guard") < 3:
 		return "guard"
-	if tune.peaceful:
-		return "guard"
-	return "assault" if _w.rng.next() < tune.aggression else "hunt"
+	if tune.peaceful and _w.focus[side] <= 0:
+		return "guard" # holds back only when the human is the one in reach
+	# stage at home until a full wave is ready; a few roam as hunters
+	return "hunt" if _w.rng.next() < 0.2 else "guard"
 
 
 ## Re-task idle robots and pull defenders back when a base is attacked.
@@ -155,7 +218,16 @@ func _review(tune: Dictionary) -> void:
 		helpers.sort_custom(func(a, c): return a.pos().distance_to(b.center()) < c.pos().distance_to(b.center()))
 		for r in helpers.slice(0, maxi(0, 2 - guards)):
 			_w.set_order(r, GData.Order.make("guard", b.tx + 0.5, b.ty + 0.5))
-	if not tune.peaceful and mine.size() >= Cfg.ROBOT_CAP - 3 and _threatened() == null:
-		for r in mine:
-			if r.order.kind == "guard":
-				_w.set_order(r, GData.Order.make("assault"))
+	# send the staged wave together so it can break a defended citadel
+	var staged := mine.filter(func(r): return r.order.kind == "guard" and not r.design.core)
+	var may_attack: bool = not tune.peaceful or _w.focus[side] > 0
+	var home_threat := _threatened()
+	if home_threat:
+		# two stay to defend the threatened base, the rest may still go
+		staged.sort_custom(func(a, c): return a.pos().distance_to(home_threat.center()) < c.pos().distance_to(home_threat.center()))
+		staged = staged.slice(2)
+	if may_attack and staged.size() >= tune.wave:
+		for r in staged:
+			_w.set_order(r, GData.Order.make("assault"))
+		for r in mine.filter(func(r): return r.design.core and r.order.kind == "guard"):
+			_w.set_order(r, GData.Order.make("assault"))

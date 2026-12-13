@@ -5,7 +5,6 @@ extends Node3D
 ## Effects are short-lived puffs (scaled, fading spheres) and stretched beams.
 
 const FIRE := Color("#ffb347")
-const LANCE := {0: Color("#7ce8ff"), 1: Color("#ff6a4a"), -1: Color("#ffffff")}
 const MAX_LIGHTS := 4
 
 var world: World
@@ -72,7 +71,7 @@ func handle(events: Array) -> void:
 				var from := _y(d.x, d.z, 1.5 if d.from < 0 else 0.85)
 				puff(from, Color("#ffe2a0"), 0.06, 0.28, 0.12, 0.0)
 				if d.weapon == "laser":
-					_beam(from, _y(d.tx, d.tz, 0.7 if d.hit else 0.15), LANCE.get(int(d.side), LANCE[-1]))
+					_beam(from, _y(d.tx, d.tz, 0.7 if d.hit else 0.15), Cfg.team_color(int(d.side)).lightened(0.35))
 			"impact":
 				var big: bool = d.weapon == "rocket"
 				var p := _y(d.x, d.z, 0.45 if d.hit else 0.1)

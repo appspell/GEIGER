@@ -16,7 +16,9 @@ var _mats: Array[ShaderMaterial] = []
 func build(m: GameMap, hf: Heightfield, seasons: Seasons, mobile: bool) -> void:
 	var rng := GRng.new(m.seed + 777)
 	var in_field := TerrainBuilder.field_mask(m)
-	_build_grass(m, hf, rng, in_field, 1.4 if mobile else 3.0)
+	# phones keep the same total tuft budget however large the map is
+	var area_k := clampf(3600.0 / float(m.w * m.h), 0.45, 1.0)
+	_build_grass(m, hf, rng, in_field, 1.4 * area_k if mobile else 3.0)
 	_build_trees(m, hf, rng, seasons, mobile)
 	_build_snow(m, seasons, mobile)
 

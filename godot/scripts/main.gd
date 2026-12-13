@@ -35,6 +35,9 @@ func _ready() -> void:
 				match_node.rig.dist = 7.5
 				match_node.rig.yaw = -PI / 4 + 0.4
 				break
+	if _args.has("dist"):
+		match_node.rig.dist = float(_args.dist)
+		match_node.rig.target = Vector3(match_node.world.map.w * 0.5, 0, match_node.world.map.h * 0.5)
 	_debug_ui(_args.get("ui", ""))
 
 
@@ -64,7 +67,7 @@ func _deploy(level: String) -> void:
 	var fresh := match_node.world.time == 0.0
 	if fresh:
 		match_node.set_level(level)
-		ui.hud.director = match_node.ai.director
+		ui.hud.director = match_node.director()
 	ui.hide_menu()
 	ui.set_playing(true)
 	match_node.rig.orbit = 0.0

@@ -12,6 +12,14 @@ var structures: Array = [] # Array[GData.Struct]
 var _astar := {}
 
 
+## Tile turned k quarter-turns clockwise about the map centre (4-fold symmetry).
+func rot(p: Vector2i, k: int) -> Vector2i:
+	var q := p
+	for i in (k % 4 + 4) % 4:
+		q = Vector2i(w - 1 - q.y, q.x)
+	return q
+
+
 func idx(x: int, y: int) -> int:
 	return y * w + x
 

@@ -40,6 +40,7 @@ var _stats: Label
 var _info: Label
 var _go: Button
 var _stock: Label
+var _gun: Button
 var _toggles: Array = [] # [button, Callable on]
 
 
@@ -92,6 +93,14 @@ func _ready() -> void:
 	_go = UiTheme.button("BUILD", _build)
 	_go.custom_minimum_size.y = UiTheme.px(50)
 	right.add_child(_go)
+	right.add_child(UiTheme.label("Citadel turret", UiTheme.small(), UiTheme.DIM))
+	_gun = UiTheme.button("", func():
+		var why := w.upgrade_gun(0, base.id)
+		if why != "":
+			failed.emit(why)
+		refresh())
+	UiTheme.compact(_gun)
+	right.add_child(_gun)
 	refresh()
 
 
@@ -168,4 +177,13 @@ func refresh() -> bool:
 		_go.text = "Need %s" % price
 	else:
 		_go.text = "BUILD  ·  %s" % price
+	var lvl := base.gun_level
+	var g: Dictionary = Cfg.GUN_LEVELS[lvl - 1]
+	if lvl >= Cfg.GUN_LEVELS.size():
+		_gun.text = "Mk %d · range %.1f · damage %.1f · fully upgraded" % [lvl, g.range, g.dmg]
+		_gun.disabled = true
+	else:
+		var nx: Dictionary = Cfg.GUN_LEVELS[lvl]
+		_gun.text = "Upgrade to Mk %d · range %.1f, damage %.1f · %d credits" % [lvl + 1, nx.range, nx.dmg, nx.cost]
+		_gun.disabled = w.res[0].general < nx.cost
 	return base.owner == 0

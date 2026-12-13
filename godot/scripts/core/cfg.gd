@@ -5,6 +5,11 @@ extends RefCounted
 enum Tile { FLAT, ROUGH, CHASM, WALL }
 
 const TICK := 1.0 / 30.0
+## Four commanders, one per map corner: side 0 is the player (bottom-left),
+## then clockwise in 90° steps: top-left, top-right, bottom-right.
+const SIDES := 4
+const TEAM_COLORS := [Color("#35d6ff"), Color("#ff4a3a"), Color("#b779ff"), Color("#ffb02e")]
+const NEUTRAL_COLOR := Color("#8a97a8")
 const DAY_SECONDS := 8.0
 const ROBOT_CAP := 16
 const START_GENERAL := 30.0
@@ -18,15 +23,19 @@ const INCOME_FACTORY_SPECIFIC := 2.0
 
 const CAPTURE_FACTORY_R := 1.9
 const CAPTURE_BASE_R := 2.4
-# one robot alone: factory 10 s, base 30 s; helpers add half a robot each (max 3)
+# one robot alone: factory 10 s, base 22 s; helpers add half a robot each (max 3)
 const CAPTURE_FACTORY_RATE := 1.0 / 10.0
-const CAPTURE_BASE_RATE := 1.0 / 30.0
+const CAPTURE_BASE_RATE := 1.0 / 22.0
 const CAPTURE_DECAY := 1.0 / 8.0
 
 ## Parts missing from stock are bought with credits at this markup, so every
 ## factory you hold makes robots cheaper. Advanced parts also need a licence:
 ## at least one factory of that type, or they cannot be fitted at all.
 const PART_MARKUP := 1.5
+
+## Dominance victory: hold this share of all structures for DOMINANCE_TIME.
+const DOMINANCE_SHARE := 0.65
+const DOMINANCE_TIME := 150.0
 const LICENSED := ["laser", "core", "circuit"]
 
 ## Veterancy: ranks 1-3 earned by finished captures and by kills.
@@ -56,6 +65,18 @@ const CORE := {"label": "Fusion charge", "cost": 22, "radius": 3.6}
 const CIRCUIT := {"label": "Targeting computer", "cost": 10, "acc": 0.25, "range": 0.5}
 const BASE_ACCURACY := 0.68
 const BASE_GUN := {"range": 5.5, "dmg": 2.5, "cooldown": 1.3}
+## Defence towers: only on a factory you own, one each, at most TOWER_CAP per
+## side, weaker than a citadel turret, and lost when the factory falls. They
+## guard the economy without walling off lanes.
+const TOWER := {"range": 4.5, "dmg": 2.0, "cooldown": 1.4, "credits": 15, "cannon": 5}
+const TOWER_CAP := 3
+
+## Citadel turret marks; index = level - 1. Upgrades stay with the building.
+const GUN_LEVELS := [
+	{"range": 5.5, "dmg": 2.5, "cooldown": 1.3, "cost": 0},
+	{"range": 6.0, "dmg": 3.0, "cooldown": 1.15, "cost": 20},
+	{"range": 6.5, "dmg": 3.5, "cooldown": 1.0, "cost": 35},
+]
 
 const PART_COLORS := {
 	"chassis": Color("#9be15d"), "cannon": Color("#ffd166"), "rocket": Color("#ff8c42"),
@@ -64,6 +85,17 @@ const PART_COLORS := {
 const PART_LABELS := {
 	"chassis": "Chassis", "cannon": "Cannon", "rocket": "Rockets", "laser": "Lance", "core": "Fusion", "circuit": "Circuits",
 }
+
+
+static func team_color(side: int) -> Color:
+	return TEAM_COLORS[side] if side >= 0 and side < SIDES else NEUTRAL_COLOR
+
+
+static func zeros() -> Array:
+	var a: Array = []
+	a.resize(SIDES)
+	a.fill(0)
+	return a
 
 
 static func empty_res() -> Dictionary:

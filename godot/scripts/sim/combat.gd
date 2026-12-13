@@ -119,18 +119,20 @@ static func update_projectiles(w: World, dt: float) -> void:
 	w.projectiles = keep
 
 
-## Owned bases carry a light turret so a lone robot cannot walk in.
+## Owned bases carry a turret (upgradable marks) so a lone robot cannot walk
+## in; factories may carry a weaker defence tower.
 static func base_defense(w: World, dt: float, cds: Dictionary) -> void:
 	for s in w.map.structures:
-		if s.kind != "base" or s.owner == -1:
+		if s.owner == -1 or not (s.kind == "base" or s.tower):
 			continue
+		var gun: Dictionary = Cfg.GUN_LEVELS[s.gun_level - 1] if s.kind == "base" else Cfg.TOWER
 		var cd: float = cds.get(s.id, 0.0) - dt
 		cds[s.id] = cd
 		if cd > 0.0:
 			continue
 		var c: Vector2 = s.center()
 		var best: GData.Robot = null
-		var bd: float = Cfg.BASE_GUN.range
+		var bd: float = gun.range * w.hazards.range_mul()
 		for e in w.robots:
 			if e.alive and e.side != s.owner:
 				var d: float = e.pos().distance_to(c)
@@ -139,11 +141,11 @@ static func base_defense(w: World, dt: float, cds: Dictionary) -> void:
 					best = e
 		if best == null:
 			continue
-		cds[s.id] = Cfg.BASE_GUN.cooldown
+		cds[s.id] = gun.cooldown
 		var hit := w.rng.next() < Cfg.BASE_ACCURACY
 		w.emit("shot", {"weapon": "laser", "from": -s.id, "x": c.x, "z": c.y, "tx": best.x, "tz": best.z, "hit": hit, "side": s.owner})
 		if hit:
-			damage(w, best, Cfg.BASE_GUN.dmg)
+			damage(w, best, gun.dmg)
 
 
 ## Fusion blast: wipes every robot nearby (both sides) and neutralises structures.
@@ -161,4 +163,5 @@ static func detonate(w: World, r: GData.Robot) -> void:
 		s.owner = -1
 		s.progress = 0.0
 		s.cap_side = -1
+		s.tower = false
 		w.emit("capture", {"id": s.id, "owner": -1, "prev": prev})

@@ -40,7 +40,7 @@ func _ready() -> void:
 	var layer := Control.new()
 	layer.mouse_filter = Control.MOUSE_FILTER_IGNORE # Control defaults to STOP and would eat every map tap
 	_frame.add_child(layer)
-	hud = Hud.new(m.world, m.ai.director)
+	hud = Hud.new(m.world, m.director())
 	hud.set_anchors_preset(Control.PRESET_TOP_WIDE)
 	layer.add_child(hud)
 	hud.select_all.connect(cmd.select_all)
@@ -63,6 +63,7 @@ func _ready() -> void:
 	cmd.pick_radius = UiTheme.px(26)
 	cmd.open_bay.connect(open_bay)
 	cmd.open_orders.connect(_open_orders)
+	cmd.open_factory.connect(_open_factory)
 	cmd.open_info.connect(func(t, b): _set_panel(OrderPanel.info(t, b, close_panel), false))
 	cmd.close_panel.connect(close_panel)
 	cmd.toast.connect(hud.toast)
@@ -114,6 +115,26 @@ func open_bay(base: GData.Struct) -> void:
 	bay.failed.connect(func(msg): hud.toast(msg, "bad"))
 	bay.closed.connect(close_panel)
 	_set_panel(bay, true)
+
+
+## Own factory card: what it makes, and the defence tower action.
+func _open_factory(f: GData.Struct) -> void:
+	var part: String = Cfg.PART_LABELS[f.ftype]
+	var body := "Makes 2 %s parts and 1 credit a day; parts from stock save credits." % part.to_lower()
+	if Cfg.LICENSED.has(f.ftype):
+		body += " Owning it lets you fit %s parts." % part
+	body += " A tower (max %d, range %.1f) shoots raiders here and is lost if the factory falls." % [Cfg.TOWER_CAP, Cfg.TOWER.range]
+	var p := OrderPanel.info("Your %s factory" % part.to_lower(), body, close_panel)
+	var box: VBoxContainer = p.get_child(0)
+	var b := UiTheme.button("", func():
+		var why := m.world.build_tower(0, f)
+		hud.toast("Tower raised" if why == "" else why, "good" if why == "" else "bad")
+		close_panel())
+	var why := m.world.tower_block(0, f)
+	b.text = "Build tower · %d credits + %d cannon parts" % [Cfg.TOWER.credits, Cfg.TOWER.cannon] if why == "" else why
+	b.disabled = why != ""
+	box.add_child(b)
+	_set_panel(p, false)
 
 
 func _open_orders() -> void:
@@ -218,8 +239,20 @@ func _on_events(events: Array) -> void:
 			if r:
 				hud.toast("%s promoted: %s %d" % [Cfg.design_name(r.design), "Combat" if d.kind == "combat" else "Capture", d.rank], "good")
 			continue
+		if e[0] == "dominance":
+			var share := int(Cfg.DOMINANCE_SHARE * 100)
+			if d.phase == "start":
+				if d.side == 0:
+					hud.toast("You hold %d%% of the map: keep it %d s to win" % [share, int(Cfg.DOMINANCE_TIME)], "good")
+				else:
+					hud.toast("%s holds %d%% of the map: break their grip!" % [Factions.get_data(m.world.factions[d.side]).name, share], "bad")
+			continue
+		if e[0] == "upgrade" and d.side != 0:
+			continue
 		if e[0] != "capture":
 			continue
+		if d.prev > 0 and m.world.bases_of(d.prev).is_empty() and s_was_base(d.id):
+			hud.toast("%s eliminated" % Factions.get_data(m.world.factions[d.prev]).name, "good")
 		var s := m.world.structure(d.id)
 		var name := "Base" if s.kind == "base" else "%s factory" % Cfg.PART_LABELS[s.ftype]
 		if d.owner == 0:
@@ -228,10 +261,15 @@ func _on_events(events: Array) -> void:
 			hud.toast("%s lost" % name, "bad")
 
 
+func s_was_base(id: int) -> bool:
+	var s := m.world.structure(id)
+	return s != null and s.kind == "base"
+
+
 func _alerts(dt: float) -> void:
 	var w := m.world
 	_hint_t -= dt
-	if m.ai.director.stuck and _hint_t <= 0.0 and not w.bases_of(0).is_empty():
+	if m.director().stuck and _hint_t <= 0.0 and not w.bases_of(0).is_empty():
 		_hint_t = 25.0
 		m.focus_home()
 		hud.toast("Tip: tap your glowing base to build a robot", "good")
@@ -240,7 +278,7 @@ func _alerts(dt: float) -> void:
 		return
 	for b in w.bases_of(0):
 		for r in w.robots:
-			if r.alive and r.side == 1 and r.pos().distance_to(b.center()) < 6.0:
+			if r.alive and r.side != 0 and r.pos().distance_to(b.center()) < 6.0:
 				hud.toast("Base under attack!", "bad")
 				_alert_t = 12.0
 				return

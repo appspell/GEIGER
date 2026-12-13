@@ -30,16 +30,18 @@ static func get_data(id: String) -> Dictionary:
 	return DATA[id]
 
 
-## Random faction for the player, a different one for the enemy.
+## All four factions shuffled over the four sides; side 0 is the player.
 static func draw(rng: RandomNumberGenerator) -> Array:
-	var a: String = IDS[rng.randi() % IDS.size()]
-	var rest := IDS.filter(func(f): return f != a)
-	return [a, rest[rng.randi() % rest.size()]]
+	var ids: Array = IDS.duplicate()
+	for i in range(ids.size() - 1, 0, -1):
+		var j := rng.randi() % (i + 1)
+		var t = ids[i]
+		ids[i] = ids[j]
+		ids[j] = t
+	return ids
 
 
-## Season of each map quadrant: player's corner, enemy's corner, then the two neutral corners.
-static func quadrant_seasons(player: String, enemy: String) -> Array:
-	var ps: String = DATA[player].season
-	var es: String = DATA[enemy].season
-	var rest := SEASONS.filter(func(s): return s != ps and s != es)
-	return [ps, es, rest[0], rest[1]]
+## Season of each map corner in the order the shaders use: bottom-left (side 0),
+## top-right (side 2), top-left (side 1), bottom-right (side 3).
+static func quadrant_seasons(factions: Array) -> Array:
+	return [DATA[factions[0]].season, DATA[factions[2]].season, DATA[factions[1]].season, DATA[factions[3]].season]

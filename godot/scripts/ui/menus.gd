@@ -46,7 +46,7 @@ static func start(seed: int, level: String, faction: String, on_start: Callable,
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(sub)
-	var who := UiTheme.label("You command the %s · %s · battlefield #%d" % [f.name, f.season, seed], UiTheme.small(), UiTheme.CYAN)
+	var who := UiTheme.label("You command the %s (%s) against three rivals · battlefield #%d" % [f.name, f.season, seed], UiTheme.small(), UiTheme.CYAN)
 	who.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	who.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(who)
@@ -70,7 +70,7 @@ static func start(seed: int, level: String, faction: String, on_start: Callable,
 	go.custom_minimum_size.y = UiTheme.px(52)
 	go.add_theme_color_override("font_color", UiTheme.AMBER)
 	box.add_child(go)
-	var help := UiTheme.label("Tap your glowing base to assemble a robot. Robots standing on a factory pad capture it; factories pay out every day. Tap a robot, then the map to move, an enemy to attack, a building to capture. Drag to pan, pinch to zoom, twist to rotate.", UiTheme.small(), UiTheme.DIM)
+	var help := UiTheme.label("Tap your glowing base to assemble a robot. Robots standing on a factory pad capture it; factories make parts. Tap a robot, then the map to move, an enemy to attack, a building to capture. Win by taking every base, or by holding %d%% of the map for %d s. Drag to pan, pinch to zoom, twist to rotate." % [int(Cfg.DOMINANCE_SHARE * 100), int(Cfg.DOMINANCE_TIME)], UiTheme.small(), UiTheme.DIM)
 	help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	help.custom_minimum_size.x = UiTheme.px(380)
 	box.add_child(help)

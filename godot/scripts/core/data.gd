@@ -33,6 +33,8 @@ class Struct:
 	var cap_side := -1
 	var progress := 0.0
 	var home := -1
+	var gun_level := 1 # citadel turret mark (bases)
+	var tower := false # defence tower raised on a factory
 
 	func center() -> Vector2:
 		return Vector2(tx + 0.5, ty + 0.5)

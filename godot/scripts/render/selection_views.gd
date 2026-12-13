@@ -3,7 +3,6 @@ extends Node3D
 ## Selection rings under chosen robots, health bars over damaged or selected
 ## robots, and a shrinking marker where an order was given.
 
-const TEAM := {0: Color("#35d6ff"), 1: Color("#ff5a3c")}
 
 var world: World
 var hf: Heightfield
@@ -84,7 +83,7 @@ func sync(dt: float, alpha: float, t: float) -> void:
 			if bar == null:
 				bar = _node(_bar_mesh, _bar_mat)
 				_bars[r.id] = bar
-				bar.set_instance_shader_parameter("fill", TEAM[r.side])
+				bar.set_instance_shader_parameter("fill", Cfg.team_color(r.side))
 			bar.position = Vector3(x, g + 2.0, z)
 			bar.set_instance_shader_parameter("hp", r.hp / r.max_hp)
 	_sync_ranks(alpha)

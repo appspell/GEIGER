@@ -72,7 +72,7 @@ static func _guard(w: World, r: GData.Robot) -> void:
 
 
 static func _capture(w: World, r: GData.Robot, assault: bool) -> void:
-	var enemy := 1 - r.side
+	var enemy: int = w.focus[r.side]
 	var s := w.structure(r.order.target_id) if r.order.target_id >= 0 else null
 	if s and s.owner == r.side:
 		r.order.target_id = -1
@@ -105,8 +105,8 @@ static func _choose(w: World, r: GData.Robot, assault: bool, enemy: int) -> GDat
 	for s in w.map.structures:
 		if s.owner == r.side or w.spared[r.side].has(s.id):
 			continue
-		if assault and s.owner != enemy:
-			continue
+		if assault and (s.owner == -1 or (enemy >= 0 and s.owner != enemy) or s.kind != "base"):
+			continue # an assault goes for bases: that is how a rival is beaten
 		var score: float = s.center().distance_to(r.pos())
 		if assault:
 			score *= 0.6 if s.kind == "base" else 1.0
@@ -118,8 +118,10 @@ static func _choose(w: World, r: GData.Robot, assault: bool, enemy: int) -> GDat
 		if score < bs:
 			bs = score
 			best = s
+	if best == null and assault and enemy >= 0:
+		return _choose(w, r, true, -1) # focused enemy has no base left: any enemy base
 	if best == null and assault:
-		return _choose(w, r, false, enemy)
+		return _choose(w, r, false, -1)
 	return best
 
 

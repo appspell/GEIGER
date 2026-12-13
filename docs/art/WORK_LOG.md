@@ -108,3 +108,36 @@ User requests: factories must matter (not only credits), pictograms over factori
 
 - The fixed "normal" AI beats the "adaptive" one in AI-vs-AI tests (was so before these changes too); adaptive is tuned against humans.
 - Match length grew with slower captures; watch whether 30 s base captures feel too slow on phones.
+
+## 2026-12-12 — Claude: four commanders, bigger map, citadel turret marks, towers, harder AI
+
+User requests: bigger map and three enemies; upgradable citadel gun; a few towers without turning into tower defence; the player wins too often.
+
+### Rules
+
+- `Cfg.SIDES = 4`. Side 0 is the player (bottom-left), sides 1–3 follow clockwise by 90° turns. `Cfg.TEAM_COLORS` cyan, red, violet, amber. Free-for-all; all four factions on every map, shuffled (`Factions.draw`), each home in its own season corner (`Factions.quadrant_seasons(factions)`).
+- Map: 80–92 tiles (was 52–64), 4-fold rotational symmetry (`GameMap.rot`, canonical orbit sampling in `MapGen`). `Placement` adds structures in groups of four: 4 homes, 4 neutral bases, 24 backyard factories, 4–8 bonus factories. Corridor carving rotates by 90°.
+- Victory (`World._check_winner`): one side holds every remaining base, or the player has lost all bases (then the side with most bases is reported as winner).
+- Citadel turret: `Cfg.GUN_LEVELS` Mk I–III (range 5.5/6.5/7.5, damage 2.5/3.5/4.5, faster reload), upgrades cost 20 and 35 credits, stay with the building. Button in the assembly bay. Label "TURRET MK II/III" over upgraded bases.
+- Towers (`Cfg.TOWER`, `World.build_tower/tower_block`): only on your own factory, one per factory, max 3 per side, 15 credits + 5 cannon parts (missing cannon parts at the 1.5x markup), range 4.5 / damage 2 / 1.4 s — weaker than any citadel. Lost when the factory is captured or blasted. Own-factory card has the Build tower button.
+- AI (`Commander`): `_pick_focus` chooses one enemy side (strength / distance, extra weight on the player, more when the player is ahead) and stores it in `World.focus`; assault orders go for that side's buildings first. `_defend` buys turret marks when threatened (or rich) and towers at contested factories. Mercy (`spared`) now protects only the human player's home.
+- Difficulty (`Director`): player compared with the average rival; adaptive starts at 0.35 (was 0.2), ramps faster above 0.52 performance, ceiling 0.5 + 0.05/day (was 0.35 + 0.04/day). Kill ratio uses the player's own kills (`stats.kills`).
+- Phones: grass density scaled by 3600 / map area so the total stays as before.
+
+### Debug
+
+- `--dist=60` frames the map centre from far away; camera zoom limit raised to 60.
+
+### Balance pass after four-AI tests (same day)
+
+First four-AI runs all hit the 35-minute limit. `tests/ffa_diag.gd` (status every 2 min, late-game view of the weakest side's bases) showed why, and each fix was re-measured:
+
+1. Adaptive mercy shrank every AI to 3 robots, so AIs could not beat each other → `cap` 10 + 6·skill, `max_tier` 3 + 6·skill; mercy now only lowers pressure on the human (focus weight, `peaceful` applies only when the focus is side 0).
+2. Mk III turrets killed lone attackers every ~3 s → marks softened (Mk II 6.0/3.0/1.15 s, Mk III 6.5/3.5/1.0 s).
+3. Robots trickled in one by one → AI stages new robots as guards and sends a wave of 4–8 (`tune.wave`) together; if a base is threatened two stay behind.
+4. Contested pads froze forever with three armies around → the side with the most robots on a pad captures; a tie freezes. Base capture alone 22 s (was 30).
+5. Equal rivals held each other in check → AI focus picks the weakest nearby rival (vultures), a leading human still draws fire; eliminated sides lose their robots and their factories fall neutral.
+6. Assault waves went for nearby factories and churned → assaults target bases only (factories are for capture orders).
+7. Duels of equal AIs still stalled → dominance victory: hold 65% of all structures for 150 s (`Cfg.DOMINANCE_*`), HUD countdown and toasts.
+
+Result (`sim_test.gd -- 10 6`): 5 of 6 four-AI matches decided in 9–27 minutes; one near-even AI duel (20 vs 16 structures) ran to the limit.

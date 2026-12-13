@@ -26,15 +26,27 @@ static func update_capture(w: World, dt: float) -> void:
 	for s in w.map.structures:
 		var c: Vector2 = s.center()
 		var R := capture_radius(s)
-		var n := [0, 0]
-		var crews := [[], []]
+		var n := Cfg.zeros()
+		var crews: Array = []
+		for i in Cfg.SIDES:
+			crews.append([])
 		for r in w.robots:
 			if r.alive and r.pos().distance_squared_to(c) <= R * R:
 				n[r.side] += 1
 				crews[r.side].append(r)
-		if n[0] > 0 and n[1] > 0:
+		# the side with the most robots on the pad works it; a tie freezes it
+		var side := -1
+		var most := 0
+		var tie := false
+		for i in Cfg.SIDES:
+			if n[i] > most:
+				most = n[i]
+				side = i
+				tie = false
+			elif n[i] == most and most > 0:
+				tie = true
+		if tie:
 			continue
-		var side := 0 if n[0] > 0 else (1 if n[1] > 0 else -1)
 		if side == -1 or side == s.owner:
 			s.progress = maxf(0.0, s.progress - Cfg.CAPTURE_DECAY * dt)
 			if s.progress == 0.0:
@@ -51,6 +63,7 @@ static func update_capture(w: World, dt: float) -> void:
 			s.owner = side
 			s.progress = 0.0
 			s.cap_side = -1
+			s.tower = false # a fallen factory loses its tower
 			for r in crews[side]:
 				w.award(r, "capture")
 			w.emit("capture", {"id": s.id, "owner": side, "prev": prev})

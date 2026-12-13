@@ -1,9 +1,9 @@
 class_name MapGen
 extends RefCounted
-## Procedural battlefield, 180° point-symmetric for fairness.
-## Homes sit in opposite corners, one factory of every kind in each backyard,
-## neutral bases and bonus factories in the contested middle, ridges and
-## ponds split the field into lanes.
+## Procedural battlefield for four commanders, symmetric under 90° turns so
+## every corner is equally fair. Each home has one factory of every kind in its
+## backyard; neutral bases and bonus factories sit between neighbours; ridges
+## and ponds split the field into lanes.
 
 
 static func generate(seed: int) -> GameMap:
@@ -20,7 +20,7 @@ static func generate(seed: int) -> GameMap:
 static func _try(seed: int) -> GameMap:
 	var rng := GRng.new(seed)
 	var m := GameMap.new()
-	m.w = 2 * rng.range_i(26, 32)
+	m.w = 2 * rng.range_i(40, 46)
 	m.h = m.w
 	var n := m.w * m.h
 	m.tiles.resize(n)
@@ -32,7 +32,11 @@ static func _try(seed: int) -> GameMap:
 	var wall_t := rng.range_f(0.64, 0.7)
 	var chasm_t := rng.range_f(0.27, 0.33)
 	for i in n:
-		var j := mini(i, n - 1 - i) # canonical half → symmetric
+		var p0 := Vector2i(i % m.w, i / m.w)
+		var j := i # canonical member of the 4-fold orbit → symmetric
+		for k in range(1, 4):
+			var q := m.rot(p0, k)
+			j = mini(j, m.idx(q.x, q.y))
 		var x := j % m.w
 		var y := j / m.w
 		var v := noise.fbm(x * scale, y * scale, 4)
@@ -106,7 +110,7 @@ static func _connect(m: GameMap) -> bool:
 		if path.is_empty():
 			return false
 		for p in path:
-			for k in [m.idx(p.x, p.y), n - 1 - m.idx(p.x, p.y)]:
+			for k in [0, 1, 2, 3].map(func(r): var q := m.rot(p, r); return m.idx(q.x, q.y)):
 				if m.blocked[k]:
 					continue
 				if m.tiles[k] != Cfg.Tile.FLAT:

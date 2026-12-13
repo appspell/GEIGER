@@ -11,7 +11,7 @@ const Hulls = preload("res://scripts/render/faction_hulls.gd")
 
 static func build(d: GDesign, side: int, faction_id: String) -> Dictionary:
 	var f: Dictionary = Factions.get_data(faction_id)
-	var team := Color("#35d6ff") if side == 0 else Color("#ff5a3c")
+	var team := Cfg.team_color(side)
 	var mats := {
 		"paint": SurfaceLibrary.material(faction_id, Color.WHITE, 0.95, 0.45 if faction_id == "kettle" else 0.25, 1.8, 0.75),
 		"trim": SurfaceLibrary.material(faction_id, Color("#9b9d96"), 0.95, 0.4, 1.5, 0.6),
@@ -21,7 +21,7 @@ static func build(d: GDesign, side: int, faction_id: String) -> Dictionary:
 		"brass": P.metal(Color("#a8823e"), 0.35),
 		"team": P.glow(team, 2.6),
 		"lamp": P.glow(Color("#fff1c8"), 1.2),
-		"eye": P.glow(Color("#bfffa0") if side == 0 else Color("#ff4020"), 1.5),
+		"eye": P.glow(Color("#bfffa0") if side == 0 else team.lightened(0.2), 1.5),
 	}
 	var root := Node3D.new()
 	root.name = "%s_%s" % [faction_id, d.chassis]

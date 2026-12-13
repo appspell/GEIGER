@@ -13,6 +13,7 @@ var _day_bar: ProgressBar
 var _chips := {} # kind -> [box, label]
 var _threat: Label
 var _units: Label
+var _dom: Label
 var _toasts: VBoxContainer
 
 
@@ -63,6 +64,8 @@ func _ready() -> void:
 	row.add_child(_threat)
 	_units = UiTheme.label("", UiTheme.small())
 	row.add_child(_units)
+	_dom = UiTheme.label("", UiTheme.small(), UiTheme.AMBER)
+	row.add_child(_dom)
 	row.add_child(UiTheme.button("All", func(): select_all.emit()))
 	row.add_child(UiTheme.button("II", func(): pause.emit()))
 	_toasts = VBoxContainer.new()
@@ -99,6 +102,12 @@ func _process(_dt: float) -> void:
 	_day.text = "DAY %d" % w.day
 	_day_bar.value = w.day_progress() * 100.0
 	_units.text = "Robots %d/%d" % [w.alive_count(0), Cfg.ROBOT_CAP]
+	_dom.visible = w.dominant != -1
+	if _dom.visible:
+		var left := maxi(0, int(Cfg.DOMINANCE_TIME - w.dominance_t))
+		var who := "You win" if w.dominant == 0 else "%s wins" % Factions.get_data(w.factions[w.dominant]).name.split(" ")[0]
+		_dom.text = "%s in %d:%02d" % [who, left / 60, left % 60]
+		_dom.add_theme_color_override("font_color", UiTheme.GOOD if w.dominant == 0 else UiTheme.RED)
 	var bars := maxi(1, roundi(director.skill * 5.0))
 	var arrow := " ▲" if director.trend > 0 else (" ▼" if director.trend < 0 else "")
 	_threat.text = "Threat %d/5%s" % [bars, arrow]

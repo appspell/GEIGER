@@ -86,13 +86,13 @@ func _unhandled_input(e: InputEvent) -> void:
 			var p: Array = _touches.values()
 			var d: float = p[0].distance_to(p[1])
 			var a: float = (p[1] - p[0]).angle()
-			dist = clampf(_pinch_dist * _pinch_d / maxf(10.0, d), 8.0, 45.0)
+			dist = clampf(_pinch_dist * _pinch_d / maxf(10.0, d), 8.0, 60.0)
 			yaw = _pinch_yaw - (a - _pinch_a)
 	elif e is InputEventMouseButton:
 		if e.button_index == MOUSE_BUTTON_WHEEL_UP:
-			dist = clampf(dist * 0.9, 8.0, 45.0)
+			dist = clampf(dist * 0.9, 8.0, 60.0)
 		elif e.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-			dist = clampf(dist * 1.1, 8.0, 45.0)
+			dist = clampf(dist * 1.1, 8.0, 60.0)
 		elif e.button_index == MOUSE_BUTTON_RIGHT:
 			_rmb = e.pressed
 		elif e.button_index == MOUSE_BUTTON_LEFT:

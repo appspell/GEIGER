@@ -52,13 +52,13 @@ func _draw() -> void:
 	var s := size / Vector2(m.w, m.h)
 	draw_texture_rect(_bg, Rect2(Vector2.ZERO, size), false)
 	for st in m.structures:
-		var c := UiTheme.CYAN if st.owner == 0 else (UiTheme.RED if st.owner == 1 else Color("#c9c3b4"))
+		var c := Cfg.team_color(st.owner) if st.owner >= 0 else Color("#c9c3b4")
 		var r := 2.2 if st.kind == "base" else 1.4
 		draw_rect(Rect2((Vector2(st.tx, st.ty) + Vector2(0.5 - r, 0.5 - r)) * s, Vector2(r * 2, r * 2) * s), c)
 	for r in w.robots:
 		if not r.alive:
 			continue
-		var c := Color.WHITE if selected.has(r.id) else (Color("#a8f2ff") if r.side == 0 else Color("#ffb19f"))
+		var c := Color.WHITE if selected.has(r.id) else Cfg.team_color(r.side).lightened(0.4)
 		draw_rect(Rect2(Vector2(r.x, r.z) * s - Vector2(2, 2) * UiTheme.u, Vector2(4, 4) * UiTheme.u), c)
 	draw_rect(Rect2(view.position * s, view.size * s), Color(1, 1, 1, 0.75), false, maxf(1.0, UiTheme.u))
 	draw_rect(Rect2(Vector2.ZERO, size), UiTheme.GLASS_EDGE, false, maxf(1.0, UiTheme.u * 1.5))

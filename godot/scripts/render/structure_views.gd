@@ -4,7 +4,6 @@ extends Node3D
 ## glowing part sign), with a capture ring in the owner's colour.
 
 const P = preload("res://scripts/render/robot_parts.gd")
-const TEAM := {0: Color("#35d6ff"), 1: Color("#ff5a3c"), -1: Color("#8a97a8")}
 
 var world: World
 var hf: Heightfield
@@ -61,7 +60,19 @@ func build_all() -> void:
 		bar.position.y = 4.6 if s.kind == "factory" else 3.4
 		bar.visible = false
 		n.add_child(bar)
-		_items[s.id] = {"ring": ring, "light": light, "owner": 99, "sign": sign, "s": s, "win": win, "flag": flag_mat, "bar": bar}
+		var mark: Label3D = null
+		if s.kind == "base":
+			mark = Label3D.new()
+			mark.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+			mark.no_depth_test = true
+			mark.font_size = 56
+			mark.pixel_size = 0.005
+			mark.outline_size = 10
+			mark.outline_modulate = Color(0, 0, 0, 0.8)
+			mark.modulate = Color("#ffd35a")
+			mark.position.y = 3.0
+			n.add_child(mark)
+		_items[s.id] = {"ring": ring, "light": light, "owner": 99, "sign": sign, "s": s, "win": win, "flag": flag_mat, "bar": bar, "mark": mark, "gun": 0, "tower": null, "node": n}
 
 
 func sync(t: float) -> void:
@@ -70,18 +81,28 @@ func sync(t: float) -> void:
 		var s: GData.Struct = it.s
 		if it.owner != s.owner:
 			it.owner = s.owner
-			it.light.emission = TEAM[s.owner]
-			it.ring.albedo_color = Color(TEAM[s.owner], 0.55)
+			it.light.emission = Cfg.team_color(s.owner)
+			it.ring.albedo_color = Color(Cfg.team_color(s.owner), 0.55)
 			if it.win:
 				it.win.material_override = Buildings.M.windows(s.owner == 0)
 			if it.flag:
-				it.flag.set_shader_parameter("team_color", TEAM[s.owner])
+				it.flag.set_shader_parameter("team_color", Cfg.team_color(s.owner))
 		var bar: MeshInstance3D = it.bar
 		bar.visible = s.cap_side != -1 and s.progress > 0.0
 		if bar.visible:
-			it.ring.albedo_color = Color(TEAM[s.owner].lerp(TEAM[s.cap_side], s.progress), 0.7)
+			it.ring.albedo_color = Color(Cfg.team_color(s.owner).lerp(Cfg.team_color(s.cap_side), s.progress), 0.7)
 			bar.set_instance_shader_parameter("hp", s.progress)
-			bar.set_instance_shader_parameter("fill", TEAM[s.cap_side])
+			bar.set_instance_shader_parameter("fill", Cfg.team_color(s.cap_side))
+		if it.mark and it.gun != s.gun_level:
+			it.gun = s.gun_level
+			(it.mark as Label3D).text = "" if s.gun_level <= 1 else "TURRET MK %s" % ["I", "II", "III"][s.gun_level - 1]
+		if s.tower != (it.tower != null):
+			if s.tower:
+				it.tower = _tower_model(it.light)
+				(it.node as Node3D).add_child(it.tower)
+			else:
+				(it.tower as Node3D).queue_free()
+				it.tower = null
 		if it.sign:
 			var spin: Node3D = (it.sign as Node3D).get_node("Spin")
 			spin.rotation.y = t * 0.8
@@ -90,13 +111,29 @@ func sync(t: float) -> void:
 			it.flag.set_shader_parameter("time_s", t)
 
 
+## Small guard tower beside a factory: steel legs, a turret box and a barrel,
+## lit in the owner's colour through the shared light material.
+func _tower_model(light: Material) -> Node3D:
+	var t := Node3D.new()
+	t.position = Vector3(1.15, 0, 1.0)
+	var steel := P.metal(Color("#56514a"), 0.5)
+	var dark := P.metal(Color("#24211d"), 0.6)
+	for a in [0.0, TAU / 3.0, TAU * 2.0 / 3.0]:
+		P.strut(t, Vector3(cos(a) * 0.32, 0, sin(a) * 0.32), Vector3(cos(a) * 0.12, 1.3, sin(a) * 0.12), 0.035, steel)
+	P.cyl(t, 0.26, 0.3, 0.08, dark, Vector3(0, 1.32, 0))
+	P.box(t, Vector3(0.42, 0.26, 0.34), steel, Vector3(0, 1.5, 0))
+	P.cyl(t, 0.045, 0.045, 0.5, dark, Vector3(0.38, 1.52, 0), Vector3(0, 0, PI / 2), 8)
+	P.box(t, Vector3(0.1, 0.06, 0.36), light, Vector3(-0.1, 1.66, 0))
+	return t
+
+
 ## Architecture belongs to the birthplace, ownership is shown by lights/flags.
 ## A captured factory must not change its physical geometry mid-animation.
 func _faction_for(s: GData.Struct) -> String:
 	if s.home >= 0:
 		return world.factions[s.home]
 	var seasons := Seasons.new()
-	var list := Factions.quadrant_seasons(world.factions[0], world.factions[1])
+	var list := Factions.quadrant_seasons(world.factions)
 	seasons.corner = Vector4(Factions.SEASONS.find(list[0]), Factions.SEASONS.find(list[1]), Factions.SEASONS.find(list[2]), Factions.SEASONS.find(list[3]))
 	seasons.size = Vector2(world.map.w, world.map.h)
 	var season: String = Factions.SEASONS[seasons.dominant(s.center())]

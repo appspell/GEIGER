@@ -47,27 +47,28 @@ func _init() -> void:
 	print("maps: %d in %d ms" % [map_count, Time.get_ticks_msec() - t0])
 
 	t0 = Time.get_ticks_msec()
-	var wins := [0, 0, 0]
+	var wins := [0, 0, 0, 0, 0]
 	for i in range(1, match_count + 1):
 		var m := MapGen.generate(i * 31)
 		var w := World.new(m, i)
-		var ai := [Commander.new(w, 0, "normal"), Commander.new(w, 1, "adaptive")]
-		while w.winner == -1 and w.time < 60.0 * 25.0:
-			ai[0].update(Cfg.TICK)
-			ai[1].update(Cfg.TICK)
+		w.factions = ["ironmark", "stiltborn", "kettle", "hoarfrost"]
+		var ai := [Commander.new(w, 0, "normal"), Commander.new(w, 1, "adaptive"), Commander.new(w, 2, "adaptive"), Commander.new(w, 3, "adaptive")]
+		while w.winner == -1 and w.time < 60.0 * 35.0:
+			for a in ai:
+				a.update(Cfg.TICK)
 			w.step()
 			w.events.clear()
 			for r in w.robots:
 				if r.alive and not m.passable(int(floor(r.x)), int(floor(r.z)), r.design.chassis):
 					fail("match %d robot %d inside obstacle" % [i, r.id])
 					r.alive = false
-		wins[w.winner if w.winner >= 0 else 2] += 1
-		var owned := [0, 0]
+		wins[w.winner if w.winner >= 0 else 4] += 1
+		var owned := Cfg.zeros()
 		for s in m.structures:
 			if s.owner >= 0:
 				owned[s.owner] += 1
 		print("#%d %dx%d winner=%d t=%.1fm built=%s lost=%s owned=%s skill=%.2f" % [i, m.w, m.h, w.winner, w.time / 60.0, w.stats.built, w.stats.lost, owned, ai[1].director.skill])
-	print("matches: p0 %d / p1 %d / timeout %d in %d ms" % [wins[0], wins[1], wins[2], Time.get_ticks_msec() - t0])
+	print("matches: wins by side %s / timeout %d in %d ms" % [wins.slice(0, 4), wins[4], Time.get_ticks_msec() - t0])
 	if failures > 0:
 		printerr("%d failures" % failures)
 	quit(1 if failures > 0 else 0)

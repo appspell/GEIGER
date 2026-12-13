@@ -6,6 +6,7 @@ extends RefCounted
 signal open_bay(base: GData.Struct)
 signal open_orders()
 signal open_info(title: String, body: String)
+signal open_factory(f: GData.Struct)
 signal close_panel()
 signal toast(msg: String, kind: String)
 
@@ -76,14 +77,14 @@ func tap(sp: Vector2) -> void:
 			m.marks.marker(r.x, r.z, true)
 			toast.emit("Hunting target", "")
 		else:
-			open_info.emit("Enemy robot", "%s · HP %d/%d" % [Cfg.design_name(r.design), ceili(r.hp), int(r.max_hp)])
+			open_info.emit("%s robot" % Factions.get_data(w.factions[r.side]).name, "%s · HP %d/%d" % [Cfg.design_name(r.design), ceili(r.hp), int(r.max_hp)])
 		return
 	var s := Picker.structure(m.rig.cam, w, m.hf, sp, pick_radius * 1.6, g)
 	if s:
 		if not sel.is_empty() and s.owner != 0:
 			for a in sel:
 				w.set_order(a, GData.Order.make("capture", NAN, NAN, s.id))
-			m.marks.marker(s.tx + 0.5, s.ty + 0.5, s.owner == 1)
+			m.marks.marker(s.tx + 0.5, s.ty + 0.5, s.owner > 0)
 			toast.emit("Capturing", "")
 			return
 		if not sel.is_empty() and s.owner == 0 and s.kind != "base":
@@ -112,7 +113,10 @@ func _open_structure(s: GData.Struct) -> void:
 	if s.kind == "base" and s.owner == 0:
 		open_bay.emit(s)
 		return
-	var owner := "Yours" if s.owner == 0 else ("Enemy" if s.owner == 1 else "Neutral")
+	if s.kind == "factory" and s.owner == 0:
+		open_factory.emit(s)
+		return
+	var owner: String = "Yours" if s.owner == 0 else (Factions.get_data(m.world.factions[s.owner]).name if s.owner > 0 else "Neutral")
 	var what := ""
 	if s.kind == "base":
 		what = "Command base. Builds robots, pays 3 credits a day, has a defence turret."
