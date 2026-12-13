@@ -10,13 +10,13 @@ enemy base.
 
 | | Godot 4 (`godot/`) | Web prototype (`src/`) |
 |---|---|---|
-| Status | main line: simulation, maps, AI, art | first prototype, fully playable |
+| Status | main line, playable | first prototype, playable |
 | Renderer | Godot 4.8 Forward+ (desktop), Mobile (phones) | three.js in a Capacitor WebView |
-| Player controls | **not yet**: assembly bay, selection and orders still to port | yes: touch, mouse, assembly bay with 3D preview |
-| Platforms | iOS, Android, macOS export (presets pending) | iOS, Android, macOS (Mac Catalyst) |
+| Player controls | touch and mouse: assembly bay with 3D preview, selection, orders, minimap, menus | same |
+| Platforms | iOS export preset; Android and macOS presets pending | iOS, Android, macOS (Mac Catalyst) |
+| Not yet ported | sound and music | — |
 
-The Godot build replaces the web prototype once its UI is ported. Until then, play the web build
-and use the Godot build to watch AI-vs-AI matches.
+The Godot build replaces the web prototype.
 
 ## How it plays
 
@@ -61,6 +61,8 @@ home sits in its own season. Every faction can build every chassis, each with it
 | `godot/scripts/core` | config and balance, seeded RNG, data types, robot designs, factions |
 | `godot/scripts/map` | map generator, placement, A* pathfinding per chassis |
 | `godot/scripts/sim` | deterministic 30 Hz simulation: robots, combat, economy, orders, commander AI, adaptive director |
+| `godot/scripts/game` | one match (`match.gd`), tap picking and the player's orders (`command.gd`) |
+| `godot/scripts/ui` | HUD, minimap, assembly bay and 3D preview, order panel, menus, shared theme |
 | `godot/scripts/render` | terrain heightfield, seasons, vegetation, robots, buildings, materials, camera, environment |
 | `godot/shaders` | terrain, water/ice, grass, foliage, flag |
 | `godot/scripts/art_gallery.gd` | turntable of every faction robot and building |
@@ -78,12 +80,24 @@ alias godot=~/Applications/Godot.app/Contents/MacOS/Godot
 godot --path godot                                   # open a match
 godot --path godot -- --demo                         # AI vs AI, fast-forward
 godot --path godot -- --shot=out.png --shot-after=90 --look=base
+godot --path godot -- --ui=bay --shot=out.png        # open the bay (also: orders, pause, menu)
+godot --path godot -- --ui=playtest                  # plays the opening through real taps
 godot --path godot res://scenes/art_gallery.tscn     # robot and building gallery
 ```
 
 ```bash
 godot --headless --path godot --script res://tests/sim_test.gd -- 20 2   # 20 maps, 2 matches
 godot --headless --path godot --script res://tests/art_test.gd           # 360 robot builds, triangle budgets
+```
+
+iOS build and install on a connected iPhone (signing team set in `godot/export_presets.cfg`):
+
+```bash
+DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer godot --headless --path godot --export-debug iOS ../build/ios/GEIGER.ipa
+```
+
+```bash
+xcrun devicectl device install app --device <device-id> build/ios/GEIGER.ipa
 ```
 
 After adding a file with a new `class_name`, run `godot --headless --path godot --import` once.

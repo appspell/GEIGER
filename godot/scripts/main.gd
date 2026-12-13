@@ -1,132 +1,148 @@
 extends Node3D
-## Entry point: builds one match (map, sim, AI, world view) and drives the fixed-step loop.
-## Debug: `-- --shot=/path/out.png --shot-after=4` saves a frame and quits.
+## App flow: a fresh battlefield idles behind the start card; DEPLOY starts
+## the match, pause/end cards restart it or roll a new map.
+## Debug flags (after `--`): --seed=N, --demo (AI vs AI, fast-forwarded),
+## --shot=PATH --shot-after=S (save a frame and quit), --look=base|factory,
+## --ui=bay|orders|menu|pause (open a panel for the screenshot), --play (skip the start card).
 
-const SEASON_ID := {"winter": 0, "spring": 1, "summer": 2, "autumn": 3}
-
-var world: World
-var ai: Commander
-var hf: Heightfield
-var rig: CameraRig
-var terrain_mat: ShaderMaterial
-var water_mat: ShaderMaterial
-var env_info: Dictionary
-var vegetation: Vegetation
-var units: UnitViews
-var structs: StructureViews
-var player_ai: Commander
-var _demo := false
-var _acc := 0.0
+var match_node: Match
+var ui: GameUi
+var cmd: Command
+var _seed := 0
+var _level := "adaptive"
+var _args := {}
 var _t := 0.0
-var _shot_path := ""
-var _shot_after := 4.0
 
 
 func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
-		if a.begins_with("--shot="):
-			_shot_path = a.substr(7)
-		elif a == "--demo":
-			_demo = true
-		elif a.begins_with("--shot-after="):
-			_shot_after = float(a.substr(13))
-	var seed := randi() % 999999 + 1
-	for a in OS.get_cmdline_user_args():
-		if a.begins_with("--seed="):
-			seed = int(a.substr(7))
-	start_match(seed, "adaptive")
+		var kv := a.trim_prefix("--").split("=", true, 1)
+		_args[kv[0]] = kv[1] if kv.size() > 1 else ""
+	_seed = int(_args.get("seed", str(randi() % 999999 + 1)))
+	_new_match(_seed)
+	if _args.has("demo"):
+		match_node.player_ai = Commander.new(match_node.world, 0, "normal")
+		match_node.fast_forward(75.0)
+		match_node.rig.target = match_node.units.hotspot()
+		match_node.rig.dist = 12.0
+		_deploy(_level)
+	elif _args.has("play") or (_args.has("ui") and _args.ui != "menu"):
+		_deploy(_level)
+	if _args.has("look"):
+		for s in match_node.world.map.structures:
+			if s.kind == _args.look:
+				match_node.rig.target = Vector3(s.tx + 0.5, 0, s.ty + 0.5)
+				match_node.rig.dist = 7.5
+				match_node.rig.yaw = -PI / 4 + 0.4
+				break
+	_debug_ui(_args.get("ui", ""))
 
 
-func start_match(seed: int, level: String) -> void:
-	var map := MapGen.generate(seed)
-	world = World.new(map, seed)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = seed
-	world.factions = Factions.draw(rng)
-	ai = Commander.new(world, 1, level)
-	hf = Heightfield.new(map, 3 if EnvBuilder.is_mobile() else 4)
-	env_info = EnvBuilder.build(self)
-
-	var seasons := Factions.quadrant_seasons(world.factions[0], world.factions[1])
-	var corner := Vector4(SEASON_ID[seasons[0]], SEASON_ID[seasons[1]], SEASON_ID[seasons[2]], SEASON_ID[seasons[3]])
-	terrain_mat = ShaderMaterial.new()
-	terrain_mat.shader = load("res://shaders/terrain.gdshader")
-	terrain_mat.set_shader_parameter("corner_season", corner)
-	terrain_mat.set_shader_parameter("map_size", Vector2(map.w, map.h))
-	terrain_mat.set_shader_parameter("territory", ImageTexture.create_from_image(TerrainBuilder.territory_image(map)))
-	terrain_mat.set_shader_parameter("ground_color", SurfaceLibrary.ground_array("albedo"))
-	terrain_mat.set_shader_parameter("ground_normal", SurfaceLibrary.ground_array("normal"))
-	add_child(TerrainBuilder.build_terrain(map, hf, terrain_mat))
-	water_mat = ShaderMaterial.new()
-	water_mat.shader = load("res://shaders/water.gdshader")
-	water_mat.set_shader_parameter("corner_season", corner)
-	water_mat.set_shader_parameter("map_size", Vector2(map.w, map.h))
-	add_child(TerrainBuilder.build_water(map, water_mat))
-	var season_map := Seasons.new()
-	season_map.corner = corner
-	season_map.size = Vector2(map.w, map.h)
-	vegetation = Vegetation.new()
-	vegetation.set_season_params(corner, Vector2(map.w, map.h))
-	vegetation.build(map, hf, season_map, EnvBuilder.is_mobile())
-	add_child(vegetation)
-
-	structs = StructureViews.new()
-	structs.world = world
-	structs.hf = hf
-	add_child(structs)
-	structs.build_all()
-	units = UnitViews.new()
-	units.world = world
-	units.hf = hf
-	add_child(units)
-	if _demo:
-		# both sides played by the AI and fast-forwarded into the mid game
-		player_ai = Commander.new(world, 0, "normal")
-		for i in int(75.0 / Cfg.TICK):
-			player_ai.update(Cfg.TICK)
-			ai.update(Cfg.TICK)
-			world.step()
-			world.events.clear()
-
-	rig = CameraRig.new()
-	rig.bounds = Vector2(map.w, map.h)
-	add_child(rig)
-	var home: GData.Struct = world.bases_of(0)[0]
-	rig.target = Vector3(home.tx + 6, 0, home.ty - 6)
-	rig.dist = 26.0
-	rig.target = Vector3(home.tx + 8, 0, home.ty - 8)
-	if _demo:
-		rig.target = units.hotspot()
-		rig.dist = 12.0
-	for a in OS.get_cmdline_user_args():
-		if a.begins_with("--look="): # debug: frame a structure kind
-			for s in map.structures:
-				if s.kind == a.substr(7):
-					rig.target = Vector3(s.tx + 0.5, 0, s.ty + 0.5)
-					rig.dist = 7.5
-					rig.yaw = -PI / 4 + 0.4
-					break
-	var f: Dictionary = Factions.get_data(world.factions[0])
-	print("You command the %s (%s). Enemy: %s" % [f.name, f.season, Factions.get_data(world.factions[1]).name])
+func _new_match(seed: int) -> void:
+	if match_node:
+		match_node.queue_free()
+		ui.queue_free()
+	_seed = seed
+	match_node = Match.new()
+	add_child(match_node)
+	match_node.setup(seed, _level)
+	cmd = Command.new(match_node)
+	ui = GameUi.new(match_node, cmd)
+	add_child(ui)
+	ui.restart.connect(func(new_map: bool): _restart(new_map))
+	match_node.rig.blocker = ui.blocks
+	match_node.rig.tapped.connect(func(sp: Vector2, _g: Vector3): cmd.tap(sp))
+	match_node.rig.orbit = 0.05
+	ui.set_playing(false)
+	ui.show_menu(Menus.start(seed, _level, match_node.world.factions[0], _deploy, func(): _new_match(randi() % 999999 + 1)))
+	var f: Dictionary = Factions.get_data(match_node.world.factions[0])
+	print("Battlefield #%d. You command the %s (%s)." % [seed, f.name, f.season])
 
 
-func _process(dt: float) -> void:
-	_t += dt
-	_acc += minf(dt, 0.1)
-	while _acc >= Cfg.TICK:
-		if player_ai:
-			player_ai.update(Cfg.TICK)
-		ai.update(Cfg.TICK)
-		world.step()
-		world.events.clear()
-		_acc -= Cfg.TICK
-	terrain_mat.set_shader_parameter("time_s", _t)
-	water_mat.set_shader_parameter("time_s", _t)
-	vegetation.set_time(_t)
-	units.sync(_acc / Cfg.TICK, dt, _t)
-	structs.sync(_t)
-	if _shot_path != "" and _t >= _shot_after:
-		var img := get_viewport().get_texture().get_image()
-		img.save_png(_shot_path)
-		print("saved ", _shot_path)
+func _deploy(level: String) -> void:
+	_level = level
+	var fresh := match_node.world.time == 0.0
+	if fresh:
+		match_node.set_level(level)
+		ui.hud.director = match_node.ai.director
+	ui.hide_menu()
+	ui.set_playing(true)
+	match_node.rig.orbit = 0.0
+	match_node.paused = false
+	if fresh:
+		ui.hud.toast("You command the %s" % Factions.get_data(match_node.world.factions[0]).name, "good")
+		ui.hud.toast("Tap your glowing base to build your first robot", "")
+
+
+func _restart(new_map: bool) -> void:
+	_new_match(randi() % 999999 + 1 if new_map else _seed)
+	_deploy(_level)
+
+
+func _debug_ui(kind: String) -> void:
+	match kind:
+		"bay":
+			ui.open_bay(match_node.world.bases_of(0)[0])
+		"orders":
+			var w := match_node.world
+			var base: GData.Struct = w.bases_of(0)[0]
+			w.res[0].general = 200.0
+			var r = w.build(0, GDesign.make("tracks", ["cannon", "rocket"], true, true), base.id)
+			if r is GData.Robot:
+				cmd.select([r.id])
+				match_node.rig.target = Vector3(r.x, 0, r.z)
+				match_node.rig.dist = 10.0
+		"pause":
+			ui.show_pause()
+		"playtest":
+			_playtest()
+
+
+## Plays the opening through the same taps a player would make.
+func _playtest() -> void:
+	var m := match_node
+	var cam := m.rig.cam
+	var base: GData.Struct = m.world.bases_of(0)[0]
+	await get_tree().create_timer(0.5).timeout
+	cmd.tap(cam.unproject_position(Vector3(base.tx + 0.5, m.hf.at(base.tx + 0.5, base.ty + 0.5) + 0.9, base.ty + 0.5)))
+	await get_tree().process_frame
+	var bay := ui._panel as BuildBay
+	print("PLAYTEST bay opened: ", bay != null)
+	if bay == null:
+		return
+	bay.design = GDesign.make("walker", ["cannon"])
+	bay.after = "hold"
+	bay._build()
+	var r: GData.Robot = null
+	for x in m.world.robots:
+		if x.side == 0:
+			r = x
+	print("PLAYTEST built: ", r != null, " credits left ", m.world.res[0].general)
+	ui.close_panel()
+	await get_tree().create_timer(0.5).timeout
+	m.rig.target = Vector3(r.x, 0, r.z)
+	await get_tree().process_frame
+	cmd.tap(cam.unproject_position(Vector3(r.x, m.hf.ground(r.x, r.z) + 0.7, r.z)))
+	print("PLAYTEST selected: ", m.marks.selected.has(r.id), " panel ", ui._panel)
+	var best: GData.Struct = null
+	for s in m.world.map.structures:
+		if s.owner != 0 and (best == null or s.center().distance_to(r.pos()) < best.center().distance_to(r.pos())):
+			best = s
+	m.rig.target = Vector3(best.tx, 0, best.ty)
+	await get_tree().process_frame
+	cmd.tap(cam.unproject_position(Vector3(best.tx + 0.5, m.hf.at(best.tx + 0.5, best.ty + 0.5) + 0.9, best.ty + 0.5)))
+	print("PLAYTEST order: ", r.order.kind, " target ", r.order.target_id, " = ", best.id)
+	m.time_scale = 8.0
+	m.rig.target = Vector3(best.tx, 0, best.ty)
+	m.rig.dist = 12.0
+	await get_tree().create_timer(6.0).timeout
+	print("PLAYTEST after 48s: owner ", best.owner, " robot alive ", r.alive, " at ", r.pos().distance_to(best.center()))
+
+
+func _process(_dt: float) -> void:
+	_t += _dt
+	var path: String = _args.get("shot", "")
+	if path != "" and _t >= float(_args.get("shot-after", "4")):
+		get_viewport().get_texture().get_image().save_png(path)
+		print("saved ", path)
 		get_tree().quit()

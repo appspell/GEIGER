@@ -21,6 +21,9 @@ var _pinch_a := 0.0
 var _pinch_dist := 0.0
 var _pinch_yaw := 0.0
 var _rmb := false
+var blocker: Callable # (screen_pos) -> bool: true when a UI panel is under the point
+var _blocked := false
+var orbit := 0.0 # idle spin speed behind menus, radians per second
 
 
 func _ready() -> void:
@@ -40,9 +43,19 @@ func ground_at(sp: Vector2) -> Variant:
 	return o + d * t if t > 0 else null
 
 
+func _over_ui(p: Vector2) -> bool:
+	return blocker.is_valid() and blocker.call(p)
+
+
 func _unhandled_input(e: InputEvent) -> void:
+	# touches also arrive as emulated mouse events; handle each gesture once
+	if (e is InputEventMouseButton or e is InputEventMouseMotion) and e.device == InputEvent.DEVICE_ID_EMULATION:
+		return
 	if e is InputEventScreenTouch:
 		if e.pressed:
+			if _touches.is_empty() and _over_ui(e.position):
+				_blocked = true
+				return
 			_touches[e.index] = e.position
 			if _touches.size() == 1:
 				_press_pos = e.position
@@ -52,10 +65,15 @@ func _unhandled_input(e: InputEvent) -> void:
 				_moved = true
 				_start_pinch()
 		else:
+			if _blocked and _touches.is_empty():
+				_blocked = false
+				return
 			_touches.erase(e.index)
 			if _touches.is_empty() and not _moved and Time.get_ticks_msec() - _press_time < 450:
 				_emit_tap(e.position)
 	elif e is InputEventScreenDrag:
+		if _blocked or not _touches.has(e.index):
+			return
 		var prev: Vector2 = _touches.get(e.index, e.position)
 		_touches[e.index] = e.position
 		if _touches.size() == 1:
@@ -78,15 +96,16 @@ func _unhandled_input(e: InputEvent) -> void:
 			_rmb = e.pressed
 		elif e.button_index == MOUSE_BUTTON_LEFT:
 			if e.pressed:
+				_blocked = _over_ui(e.position)
 				_press_pos = e.position
 				_press_time = Time.get_ticks_msec()
 				_moved = false
-			elif not _moved and Time.get_ticks_msec() - _press_time < 450:
+			elif not _moved and not _blocked and Time.get_ticks_msec() - _press_time < 450:
 				_emit_tap(e.position)
 	elif e is InputEventMouseMotion:
 		if _rmb:
 			yaw -= e.relative.x * 0.006
-		elif e.button_mask & MOUSE_BUTTON_MASK_LEFT:
+		elif e.button_mask & MOUSE_BUTTON_MASK_LEFT and not _blocked:
 			if e.position.distance_to(_press_pos) > 6:
 				_moved = true
 			if _moved:
@@ -128,6 +147,7 @@ func _process(dt: float) -> void:
 	if Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT): s += 1
 	if Input.is_key_pressed(KEY_Q): yaw += dt * 1.6
 	if Input.is_key_pressed(KEY_E): yaw -= dt * 1.6
+	yaw += orbit * dt
 	if f != 0 or s != 0:
 		var sp := dist * 1.1 * dt
 		target.x += (s * cos(yaw) + f * sin(yaw)) * sp

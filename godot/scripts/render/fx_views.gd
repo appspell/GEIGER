@@ -1,0 +1,215 @@
+class_name FxViews
+extends Node3D
+## Combat effects read from the simulation: shells and rockets in flight,
+## lance beams, muzzle flashes, impacts, wreck explosions and the fusion blast.
+## Effects are short-lived puffs (scaled, fading spheres) and stretched beams.
+
+const FIRE := Color("#ffb347")
+const LANCE := {0: Color("#7ce8ff"), 1: Color("#ff6a4a"), -1: Color("#ffffff")}
+const MAX_LIGHTS := 4
+
+var world: World
+var hf: Heightfield
+var _puffs: Array = [] # {node, mat, t, dur, r0, r1, rise, a0}
+var _beams: Array = [] # {node, mat, t, dur}
+var _shells := {} # projectile -> {node, trail_t}
+var _lights: Array = [] # {light, t, dur, e0}
+var _sphere: SphereMesh
+var _shell_mesh: CapsuleMesh
+var _rocket_mesh: CylinderMesh
+var _beam_mesh: CylinderMesh
+var _shell_mat: StandardMaterial3D
+var _rocket_mat: StandardMaterial3D
+
+
+func _ready() -> void:
+	_sphere = SphereMesh.new()
+	_sphere.radial_segments = 12
+	_sphere.rings = 6
+	_shell_mesh = CapsuleMesh.new()
+	_shell_mesh.radius = 0.045
+	_shell_mesh.height = 0.32
+	_rocket_mesh = CylinderMesh.new()
+	_rocket_mesh.top_radius = 0.04
+	_rocket_mesh.bottom_radius = 0.05
+	_rocket_mesh.height = 0.3
+	_beam_mesh = CylinderMesh.new()
+	_beam_mesh.top_radius = 0.035
+	_beam_mesh.bottom_radius = 0.035
+	_beam_mesh.height = 1.0
+	_beam_mesh.radial_segments = 6
+	_shell_mat = _glow_mat(Color("#ffd66b"), 4.0)
+	_rocket_mat = _glow_mat(Color("#ff8a3a"), 3.0)
+
+
+func _glow_mat(c: Color, energy: float, additive := true) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.albedo_color = c * energy if additive else c
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	if additive:
+		m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.no_depth_test = false
+	m.disable_receive_shadows = true
+	return m
+
+
+func _y(x: float, z: float, lift: float) -> Vector3:
+	return Vector3(x, hf.ground(x, z) + lift, z)
+
+
+func handle(events: Array) -> void:
+	for e in events:
+		var d: Dictionary = e[1]
+		match e[0]:
+			"shot":
+				var from := _y(d.x, d.z, 1.5 if d.from < 0 else 0.85)
+				puff(from, Color("#ffe2a0"), 0.06, 0.28, 0.12, 0.0)
+				if d.weapon == "laser":
+					_beam(from, _y(d.tx, d.tz, 0.7 if d.hit else 0.15), LANCE.get(int(d.side), LANCE[-1]))
+			"impact":
+				var big: bool = d.weapon == "rocket"
+				var p := _y(d.x, d.z, 0.45 if d.hit else 0.1)
+				puff(p, FIRE, 0.1, 0.75 if big else 0.4, 0.3 if big else 0.18, 0.2)
+				if big:
+					smoke(p, 0.5, 1.2)
+			"death":
+				var p := _y(d.x, d.z, 0.5)
+				puff(p, FIRE, 0.25, 1.6, 0.45, 0.6)
+				puff(p + Vector3(0, 0.3, 0), Color("#fff0c0"), 0.1, 0.9, 0.2, 0.3)
+				smoke(p, 0.9, 2.6)
+				_flash(p, FIRE, 6.0, 0.5)
+			"blast":
+				var p := _y(d.x, d.z, 0.4)
+				puff(p, Color("#c8ffb0"), 0.4, float(d.r) * 1.05, 0.9, 0.0)
+				puff(p, Color("#ffffff"), 0.2, float(d.r) * 0.5, 0.35, 0.5)
+				smoke(p, float(d.r) * 0.6, 3.5)
+				_flash(p, Color("#b6ff9c"), 14.0, 1.0)
+
+
+## A fading sphere: grows from r0 to r1 over dur seconds.
+func puff(p: Vector3, c: Color, r0: float, r1: float, dur: float, rise: float) -> void:
+	var mi := MeshInstance3D.new()
+	mi.mesh = _sphere
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var m := _glow_mat(c, 2.5)
+	mi.material_override = m
+	mi.position = p
+	mi.scale = Vector3.ONE * r0 * 2.0
+	add_child(mi)
+	_puffs.append({"node": mi, "mat": m, "t": 0.0, "dur": dur, "r0": r0, "r1": r1, "rise": rise, "base": m.albedo_color})
+
+
+func smoke(p: Vector3, size: float, dur: float) -> void:
+	for i in 3:
+		var mi := MeshInstance3D.new()
+		mi.mesh = _sphere
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var m := _glow_mat(Color(0.16, 0.14, 0.12, 0.55), 1.0, false)
+		mi.material_override = m
+		mi.position = p + Vector3(randf_range(-0.2, 0.2), i * 0.15, randf_range(-0.2, 0.2))
+		add_child(mi)
+		_puffs.append({"node": mi, "mat": m, "t": -i * 0.12, "dur": dur, "r0": size * 0.3, "r1": size, "rise": 0.9, "base": m.albedo_color})
+
+
+func _beam(a: Vector3, b: Vector3, c: Color) -> void:
+	var mi := MeshInstance3D.new()
+	mi.mesh = _beam_mesh
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var m := _glow_mat(c, 4.0)
+	mi.material_override = m
+	add_child(mi)
+	var len := a.distance_to(b)
+	mi.position = (a + b) * 0.5
+	if len > 0.01:
+		var dir := (b - a) / len
+		var axis := Vector3.UP.cross(dir)
+		var basis := Basis.IDENTITY
+		if axis.length() > 1e-4:
+			basis = Basis(axis.normalized(), acos(clampf(Vector3.UP.dot(dir), -1.0, 1.0)))
+		mi.basis = basis.scaled(Vector3(1, len, 1))
+	_beams.append({"node": mi, "mat": m, "t": 0.0, "dur": 0.16, "base": m.albedo_color})
+	puff(b, c, 0.08, 0.3, 0.14, 0.0)
+
+
+func _flash(p: Vector3, c: Color, energy: float, dur: float) -> void:
+	if _lights.size() >= MAX_LIGHTS:
+		return
+	var l := OmniLight3D.new()
+	l.light_color = c
+	l.light_energy = energy
+	l.omni_range = 5.0
+	l.shadow_enabled = false
+	l.position = p + Vector3(0, 0.6, 0)
+	add_child(l)
+	_lights.append({"light": l, "t": 0.0, "dur": dur, "e0": energy})
+
+
+func sync(dt: float, _alpha: float) -> void:
+	_sync_shells(dt)
+	for i in range(_puffs.size() - 1, -1, -1):
+		var f: Dictionary = _puffs[i]
+		f.t += dt
+		var k: float = f.t / f.dur
+		var n: MeshInstance3D = f.node
+		if k >= 1.0:
+			n.queue_free()
+			_puffs.remove_at(i)
+			continue
+		k = maxf(k, 0.0)
+		var e := 1.0 - pow(1.0 - k, 3.0)
+		n.scale = Vector3.ONE * lerpf(f.r0, f.r1, e) * 2.0
+		n.position.y += f.rise * dt
+		var c: Color = f.base
+		(f.mat as StandardMaterial3D).albedo_color = Color(c, c.a * (1.0 - k))
+	for i in range(_beams.size() - 1, -1, -1):
+		var b: Dictionary = _beams[i]
+		b.t += dt
+		if b.t >= b.dur:
+			b.node.queue_free()
+			_beams.remove_at(i)
+			continue
+		var c: Color = b.base
+		(b.mat as StandardMaterial3D).albedo_color = Color(c, 1.0 - b.t / b.dur)
+	for i in range(_lights.size() - 1, -1, -1):
+		var l: Dictionary = _lights[i]
+		l.t += dt
+		if l.t >= l.dur:
+			l.light.queue_free()
+			_lights.remove_at(i)
+			continue
+		(l.light as OmniLight3D).light_energy = l.e0 * (1.0 - l.t / l.dur)
+
+
+## Shells and rockets mirror world.projectiles; rockets leave a smoke trail.
+func _sync_shells(dt: float) -> void:
+	var seen := {}
+	for p in world.projectiles:
+		seen[p] = true
+		var v: Dictionary = _shells.get(p, {})
+		if v.is_empty():
+			var mi := MeshInstance3D.new()
+			mi.mesh = _rocket_mesh if p.weapon == "rocket" else _shell_mesh
+			mi.material_override = _rocket_mat if p.weapon == "rocket" else _shell_mat
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			add_child(mi)
+			v = {"node": mi, "trail": 0.0}
+			_shells[p] = v
+		var k := clampf(p.t / p.dur, 0.0, 1.0)
+		var arc: float = sin(k * PI) * (1.2 if p.weapon == "rocket" else 0.25) * p.s.distance_to(p.t_pos) / 6.0
+		var pos := _y(p.p.x, p.p.y, 0.8 + arc)
+		var n: MeshInstance3D = v.node
+		var dir := Vector3(p.t_pos.x - p.s.x, 0, p.t_pos.y - p.s.y).normalized()
+		if dir.length() > 0.0 and pos.distance_to(pos + dir) > 0.0:
+			n.look_at_from_position(pos, pos + dir, Vector3.UP)
+			n.rotate_object_local(Vector3.RIGHT, PI / 2)
+		n.position = pos
+		if p.weapon == "rocket":
+			v.trail -= dt
+			if v.trail <= 0.0:
+				v.trail = 0.05
+				puff(pos, Color(0.55, 0.5, 0.45, 0.35), 0.05, 0.22, 0.6, 0.2)
+	for p in _shells.keys():
+		if not seen.has(p):
+			_shells[p].node.queue_free()
+			_shells.erase(p)
