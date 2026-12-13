@@ -35,8 +35,9 @@ void fragment() {
 		+ texture(ground_color, vec3(w_pos.xz * 0.35, 3.0)).rgb * weights.y
 		+ texture(ground_color, vec3(w_pos.xy * 0.35, 3.0)).rgb * weights.z;
 	float rough_tile = clamp(1.0 - abs(kind - 1.0), 0.0, 1.0) * 0.38;
-	vec3 meadow = mix(grass, leaves * vec3(0.95, 0.88, 0.65), field * sw.z * 0.65);
-	vec3 color = snow * sw.x + meadow * (sw.y + sw.z) + leaves * sw.w;
+	vec3 spring = grass * vec3(0.62, 0.87, 0.55);
+	vec3 meadow = mix(grass * vec3(0.88, 0.86, 0.66), leaves * vec3(0.95, 0.88, 0.65), field * 0.65);
+	vec3 color = snow * sw.x + spring * sw.y + meadow * sw.z + leaves * sw.w;
 	color = mix(color, rock, max(slope, rough_tile));
 	float cap = max(smoothstep(5.5, 7.0, w_pos.y), sw.x * 0.7) * smoothstep(0.6, 0.9, world_n.y);
 	color = mix(color, snow, cap);

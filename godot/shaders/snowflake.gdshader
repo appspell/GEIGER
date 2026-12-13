@@ -1,10 +1,11 @@
 shader_type spatial;
-// Falling snowflake: round soft dot facing the camera, fading out when it
+// Imported raster flake facing the camera, fading out when it
 // drifts close to the lens so it never fills the screen as a white square.
 render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled;
 
 uniform vec4 tint : source_color = vec4(0.95, 0.97, 1.0, 0.9);
 uniform float near_fade = 3.0;
+uniform sampler2D flake_texture : source_color, filter_linear_mipmap, repeat_disable;
 
 varying float cam_dist;
 
@@ -14,8 +15,7 @@ void vertex() {
 }
 
 void fragment() {
-	float r = length(UV - 0.5) * 2.0;
-	float disc = 1.0 - smoothstep(0.35, 1.0, r);
-	ALBEDO = tint.rgb;
-	ALPHA = tint.a * disc * smoothstep(near_fade * 0.4, near_fade, cam_dist);
+	vec4 flake = texture(flake_texture, UV);
+	ALBEDO = tint.rgb * flake.rgb;
+	ALPHA = tint.a * flake.a * smoothstep(near_fade * 0.4, near_fade, cam_dist);
 }

@@ -18,6 +18,8 @@ func _ready() -> void:
 		if arg.begins_with("--faction="): _faction = arg.substr(10)
 		if arg.begins_with("--chassis="): _chassis = arg.substr(10)
 		if arg == "--buildings": _buildings = true
+	# Review PNGs are SDR; keep HDR output for interactive play.
+	if _shot != "": get_window().hdr_output_requested = false
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color("#161d22")
@@ -124,9 +126,10 @@ func _rebuild() -> void:
 		label.modulate = Color("#d8d9d4")
 		label.outline_size = 4
 		_stage.add_child(label)
-	_camera.size = (spacing * total + 0.6) / (1600.0 / 900.0) if total > 1 else (3.6 if not _buildings else 6.5)
+	_camera.size = (spacing * total + 0.6) / (1600.0 / 900.0) if total > 1 else (4.2 if not _buildings else 8.0)
 	_camera.position = Vector3(0, 7 if not _buildings else 12, 11 if not _buildings else 15)
-	_camera.look_at(Vector3(0, 0.4, 0.15))
+	if _buildings and total == 1: _camera.position = Vector3(6, 10, 15)
+	_camera.look_at(Vector3(0, 0.95, 0.15))
 	_label.text = "%s  /  %s  /  %s" % ["FOUR SEASONAL FACTIONS" if _faction == "" else Factions.get_data(_faction).name.to_upper(), "HQ + FACTORY" if _buildings else _chassis.to_upper(), "GAME MODELS · GENERATED SURFACE MAPS"]
 
 func _process(dt: float) -> void:
@@ -140,6 +143,7 @@ func _process(dt: float) -> void:
 		_shot = ""
 		await RenderingServer.frame_post_draw
 		var img := get_viewport().get_texture().get_image()
+		if get_viewport().use_hdr_2d: img.linear_to_srgb()
 		img.save_png(shot)
 		print("ART_SCREENSHOT ", shot)
 		get_tree().quit()

@@ -35,6 +35,22 @@ func _init() -> void:
 	call_deferred("run")
 
 func run() -> void:
+	# Mixed indexed BoxMesh / unindexed authored roofs and armour must survive
+	# a material merge in either order (the lost-roof regression).
+	for reversed_order in [false, true]:
+		var parts := Node3D.new()
+		var material := BuildingMats.corrugated()
+		if reversed_order: RobotParts.box(parts, Vector3.ONE, material)
+		Buildings.prism(parts, 2, 2, 1, material, Vector3(0, 2, 0))
+		RobotParts.armor(parts, Vector3.ONE, material, Vector3(3, 0, 0))
+		if not reversed_order: RobotParts.box(parts, Vector3.ONE, material)
+		var before := [0, 0]
+		inspect(parts, before)
+		var merged := RobotParts.merge(parts)
+		var after := [0, 0]
+		inspect(merged, after)
+		check(before[0] == after[0], "merge lost authored triangles")
+		merged.free()
 	var models := 0
 	var signatures := {}
 	for faction in Factions.IDS:

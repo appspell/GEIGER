@@ -141,3 +141,27 @@ First four-AI runs all hit the 35-minute limit. `tests/ffa_diag.gd` (status ever
 7. Duels of equal AIs still stalled → dominance victory: hold 65% of all structures for 150 s (`Cfg.DOMINANCE_*`), HUD countdown and toasts.
 
 Result (`sim_test.gd -- 10 6`): 5 of 6 four-AI matches decided in 9–27 minutes; one near-even AI duel (20 vs 16 structures) ran to the limit.
+
+## 2026-12-12 — Codex: visual audit after Claude's four-faction gameplay work
+
+Baseline: `06d9190`. Scope is art/rendering only; keep Claude's economy, AI, construction rules and UI interactions intact.
+
+### Fixed and verified
+
+- Found the actual missing-roof/armour cause: `SurfaceTool.append_from` combined indexed primitives and unindexed authored geometry; once indices existed, earlier unindexed triangles were not drawn. Normalize each input to an unindexed stream, concatenate, then index the result. Restores Ironmark gable/sawtooth roofs, watchtower roofs, robot shoulder plates, hull panels and weapon housings. Correct winding alone had not fixed this. New regression verifies triangle conservation in both input orders.
+- PNG previews were saving linear HDR viewport pixels as if sRGB, causing crushed shadows and clipped neon. Screenshot mode now requests SDR and converts linear pixels before PNG output; interactive HDR remains enabled. Fixed single-model framing too.
+- Enabled mipmaps for the four new faction sets and sky; explicit normal-map import for faction normals. New raster VFX also have mipmaps.
+- Replaced sphere puffs / procedural radial chimney smoke / shader-drawn snow dots with licensed raster smoke, fire, flashes and flakes. Source and licence records in `godot/assets/textures/fx/README.md`; these are Kenney CC0, not AI images. Image generation remains quota-limited.
+- Cosmetic effects capped at 80 Mobile / 160 Forward+, beams at 48, temporary lights at 4. Tactical strike-warning rings remain visible even at the cosmetic cap. Delayed smoke starts hidden; expired instances are removed. Rocket trails use alpha-blended smoke instead of additive grey spheres.
+- Replaced noise-generated water surface detail with moving bitmap normal samples and static frost; canopy snow now samples generated colour/normal maps. Spring grass has a greener material tint, distinct from summer.
+- Reduced factory label footprint so names do not cover roofs. Reduced small sandbag tessellation: HQs now 8,198–9,044 triangles versus roughly 26k; factories 1,658–2,492. No change to their collision/gameplay.
+- `art_test.gd`: all 360 valid designs pass. Corrected geometry budget now peaks at 11,412 triangles / 39 surfaces per full robot (previous 10,444 count omitted invisible panels).
+- `fx_test.gd`: texture alpha/mipmaps, delayed smoke, caps, mandatory warning visibility and lifetime cleanup pass.
+- Forward+ and Mobile scene captures checked on Apple M3 Max. No physical-device FPS certification in this pass. Earlier work-log note about procedural `BuildingMats` / `RobotParts.paint` was stale: both already use generated bitmap maps.
+
+### Review and handoff
+
+- See `TEXTURES.md` for map provenance, HDR/capture distinctions and current constraints.
+- Final scene captures and a short updated gameplay clip are being recorded; record their filenames in the next checkpoint. PNGs are real Godot renders, not generated concepts.
+- Headless editor may log `p_image.is_null()` while displaying its unsupported-HDR warning; the graphical editor import and game runs have no corresponding runtime material errors.
+- Follow-up during snow review: atlas extraction now excludes a 2-pixel boundary, avoiding neighbouring-map pixels in tiled normal/albedo textures. Re-extracted the existing source sheets; no regenerated or painted surface data. This removes the thin grid lines visible in the earlier winter screenshot.

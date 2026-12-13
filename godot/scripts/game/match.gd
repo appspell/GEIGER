@@ -112,6 +112,8 @@ func _build_ground(map: GameMap) -> void:
 	add_child(TerrainBuilder.build_terrain(map, hf, _terrain_mat))
 	_water_mat = ShaderMaterial.new()
 	_water_mat.shader = load("res://shaders/water.gdshader")
+	_water_mat.set_shader_parameter("frost_color", load("res://assets/textures/snow_albedo.png"))
+	_water_mat.set_shader_parameter("ripple_normal", load("res://assets/textures/snow_normal.png"))
 	_water_mat.set_shader_parameter("corner_season", corner)
 	_water_mat.set_shader_parameter("map_size", Vector2(map.w, map.h))
 	add_child(TerrainBuilder.build_water(map, _water_mat))

@@ -29,8 +29,10 @@ static func prism(parent: Node3D, w: float, d: float, h: float, mat: Material, p
 	]
 	for t in tris:
 		for v in t:
+			st.set_uv(Vector2(v.x, v.z + v.y))
 			st.add_vertex(v)
 	st.generate_normals()
+	st.generate_tangents()
 	var mi := MeshInstance3D.new()
 	mi.mesh = st.commit()
 	mi.material_override = mat
@@ -44,6 +46,9 @@ static func _sandbags(n: Node3D, from_a: float, to_a: float, r: float, mat: Mate
 		for layer in 2:
 			var aa := a + (0.06 if layer else 0.0)
 			var bag := P.capsule(n, 0.045, 0.2, mat, Vector3(cos(aa) * r, 0.22 + layer * 0.07, sin(aa) * r), Vector3(0, -aa, PI / 2))
+			# Small props retain their rounded outline with a fraction of the vertices.
+			(bag.mesh as CapsuleMesh).radial_segments = 8
+			(bag.mesh as CapsuleMesh).rings = 2
 			bag.scale = Vector3(1, 1, 0.75)
 		a += 0.12
 
@@ -191,15 +196,10 @@ static func smoke(n: Node3D, at: Vector3, mobile: bool) -> GPUParticles3D:
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mat.vertex_color_use_as_albedo = true
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	var soft := GradientTexture2D.new()
-	soft.fill = GradientTexture2D.FILL_RADIAL
-	soft.fill_from = Vector2(0.5, 0.5)
-	soft.fill_to = Vector2(0.5, 0.0)
-	var sg := Gradient.new()
-	sg.set_color(0, Color(1, 1, 1, 1))
-	sg.set_color(1, Color(1, 1, 1, 0))
-	soft.gradient = sg
-	mat.albedo_texture = soft
+	mat.albedo_texture = load("res://assets/textures/fx/smoke.png")
+	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	p.visibility_aabb = AABB(Vector3(-2, -1, -2), Vector3(5, 6, 5))
 	q.material = mat
 	p.draw_pass_1 = q
 	n.add_child(p)

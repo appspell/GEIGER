@@ -5,6 +5,8 @@ render_mode diffuse_lambert_wrap;
 // conifers in winter get snow on their upward-facing needles.
 uniform sampler2D surface_color : source_color, filter_linear_mipmap, repeat_enable;
 uniform sampler2D surface_normal : hint_normal, filter_linear_mipmap, repeat_enable;
+uniform sampler2D snow_color : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D snow_normal : hint_normal, filter_linear_mipmap, repeat_enable;
 uniform float time_s = 0.0;
 uniform float snow = 0.0; // per-material: 1 for snowy firs
 uniform float sway_amount = 0.04;
@@ -24,10 +26,10 @@ void fragment() {
 	vec3 surface = texture(surface_color, UV * 2.0).rgb;
 	float value = dot(surface, vec3(0.3, 0.6, 0.1));
 	vec3 c = COLOR.rgb * (0.55 + value * 1.5);
-	NORMAL_MAP = texture(surface_normal, UV * 2.0).rgb;
 	NORMAL_MAP_DEPTH = 0.35;
 	float up = smoothstep(0.35, 0.8, normalize(w_normal).y);
-	ALBEDO = mix(c, vec3(0.78, 0.81, 0.85), up * snow);
+	NORMAL_MAP = mix(texture(surface_normal, UV * 2.0).rgb, texture(snow_normal, UV).rgb, up * snow);
+	ALBEDO = mix(c, texture(snow_color, UV).rgb * vec3(0.88, 0.94, 1.0), up * snow);
 	ROUGHNESS = 0.9;
 	BACKLIGHT = c * 0.25;
 }

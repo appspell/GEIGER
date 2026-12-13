@@ -12,7 +12,7 @@ The user describes the gameplay as inspired by the ZX Spectrum construction stra
 - Legacy types: `src/core/types.ts` (`Design`). Balance/validity/cost/stats: `src/core/config.ts`.
 - Legacy working assembly UI: `src/ui/buildPanel.ts`; 3D preview: `src/ui/robotPreview.ts`; model assembly: `src/render/robotModel.ts`.
 - Godot counterparts: `godot/scripts/core/design.gd`, `core/cfg.gd`, `sim/world.gd`, `render/robot_factory.gd`, `render/unit_views.gd`.
-- The Godot gameplay assembly UI is not yet ported as of 2026-12-12. An art gallery/preview is not that UI. Do not report that the gameplay port is complete.
+- Claude ported the Godot gameplay assembly UI on 2026-12-12: `godot/scripts/ui/build_bay.gd` and `robot_preview.gd`, coordinated by `game_ui.gd`. The separate art gallery remains a review scene, not the gameplay bay. Check current Godot code for rules added since the earlier WebGL version.
 
 ## Preserve these invariants
 

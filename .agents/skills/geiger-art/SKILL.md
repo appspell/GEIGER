@@ -23,6 +23,9 @@ Read [the work log](../../../docs/art/WORK_LOG.md) before changing art; record c
 - Bevel armour edges to catch highlights. Spend polygons on silhouette and joints, not tiny spherical rivets. Merge static parts per material; reuse bitmap resources. Validate actual triangle and draw counts rather than claiming mobile performance from appearance.
 - Godot front faces use clockwise winding. Fix winding and explicit normals; do not hide a closed-mesh error by globally disabling culling.
 - Texture space must move with robots. World-space mapping causes sliding paint. Preserve UVs/tangents when merging/exporting normal-mapped meshes.
+- Normalize indexed and unindexed inputs before material merging. `SurfaceTool.append_from` does not supply missing indices for unindexed inputs; verify triangle conservation in both orders. Otherwise roofs and bevelled armour can disappear despite correct normals/winding.
+- Screenshot PNGs must be SDR/sRGB: disable native HDR output only for capture, and convert the HDR 2D viewport's linear pixels before saving. Do not brighten scene materials to compensate for a broken screenshot pipeline.
+- Keep runtime mipmaps enabled and normal-map imports explicit. Effects use imported alpha textures; retain source/licence records for CC0 fallback assets. Do not call downloaded assets AI-generated. Bound cosmetic effects on mobile without dropping gameplay warning markers.
 - Keep ownership lights separate from faction colours; captured structures retain their physical architecture.
 - Render all four factions on equal lighting and camera scale. Also check all three chassis and a full loadout, the core-only design, and buildings at gameplay zoom. Show real engine frames, not generated concept art as implementation evidence.
 - Update the work log and commit checked work when requested. The skill itself does not grant new permission to publish; follow the session's actual Git authorization.

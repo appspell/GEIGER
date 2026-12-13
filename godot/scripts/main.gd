@@ -18,11 +18,14 @@ func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		var kv := a.trim_prefix("--").split("=", true, 1)
 		_args[kv[0]] = kv[1] if kv.size() > 1 else ""
+	# PNG/video reviews target SDR. The live game still requests native HDR.
+	if _args.has("shot") or Engine.is_movie_writer_active():
+		get_window().hdr_output_requested = false
 	_seed = int(_args.get("seed", str(randi() % 999999 + 1)))
 	_new_match(_seed)
 	if _args.has("demo"):
 		match_node.player_ai = Commander.new(match_node.world, 0, "normal")
-		match_node.fast_forward(75.0)
+		match_node.fast_forward(float(_args.get("demo-time", "75")))
 		match_node.rig.target = match_node.units.hotspot()
 		match_node.rig.dist = 12.0
 		_deploy(_level)
@@ -197,6 +200,8 @@ func _process(_dt: float) -> void:
 	_t += _dt
 	var path: String = _args.get("shot", "")
 	if path != "" and _t >= float(_args.get("shot-after", "4")):
-		get_viewport().get_texture().get_image().save_png(path)
+		var image := get_viewport().get_texture().get_image()
+		if get_viewport().use_hdr_2d: image.linear_to_srgb()
+		image.save_png(path)
 		print("saved ", path)
 		get_tree().quit()

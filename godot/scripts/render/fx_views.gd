@@ -2,7 +2,7 @@ class_name FxViews
 extends Node3D
 ## Combat effects read from the simulation: shells and rockets in flight,
 ## lance beams, muzzle flashes, impacts, wreck explosions and the fusion blast.
-## Effects are short-lived puffs (scaled, fading spheres) and stretched beams.
+## Imported raster smoke/fire billboards and stretched beams; bounded on phones.
 
 const FIRE := Color("#ffb347")
 const MAX_LIGHTS := 4
@@ -13,7 +13,11 @@ var _puffs: Array = [] # {node, mat, t, dur, r0, r1, rise, a0}
 var _beams: Array = [] # {node, mat, t, dur}
 var _shells := {} # projectile -> {node, trail_t}
 var _lights: Array = [] # {light, t, dur, e0}
-var _sphere: SphereMesh
+var _quad: QuadMesh
+var _puff_limit := 160
+var _smoke_tex: Texture2D
+var _flash_tex: Texture2D
+var _fire_tex: Texture2D
 var _shell_mesh: CapsuleMesh
 var _rocket_mesh: CylinderMesh
 var _beam_mesh: CylinderMesh
@@ -23,9 +27,12 @@ var _rocket_mat: StandardMaterial3D
 
 
 func _ready() -> void:
-	_sphere = SphereMesh.new()
-	_sphere.radial_segments = 12
-	_sphere.rings = 6
+	_quad = QuadMesh.new()
+	_quad.size = Vector2.ONE
+	_puff_limit = 80 if EnvBuilder.is_mobile() else 160
+	_smoke_tex = load("res://assets/textures/fx/smoke.png")
+	_flash_tex = load("res://assets/textures/fx/flash.png")
+	_fire_tex = load("res://assets/textures/fx/explosion.png")
 	_shell_mesh = CapsuleMesh.new()
 	_shell_mesh.radius = 0.045
 	_shell_mesh.height = 0.32
@@ -50,12 +57,23 @@ func _ready() -> void:
 func _glow_mat(c: Color, energy: float, additive := true) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.albedo_color = c * energy if additive else c
+	m.albedo_color = Color(c.r * energy, c.g * energy, c.b * energy, c.a) if additive else c
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	if additive:
 		m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	m.no_depth_test = false
 	m.disable_receive_shadows = true
+	return m
+
+
+func _sprite_mat(tex: Texture2D, c: Color, energy := 1.0, additive := false) -> StandardMaterial3D:
+	var m := _glow_mat(c, energy, additive)
+	m.albedo_texture = tex
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	m.billboard_keep_scale = true
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
 	return m
 
 
@@ -111,12 +129,14 @@ func handle(events: Array) -> void:
 				_flash(p, Color("#b6ff9c"), 14.0, 1.0)
 
 
-## A fading sphere: grows from r0 to r1 over dur seconds.
+## A fading textured billboard: grows from r0 to r1 over dur seconds.
 func puff(p: Vector3, c: Color, r0: float, r1: float, dur: float, rise: float) -> void:
+	if _puffs.size() >= _puff_limit: return
 	var mi := MeshInstance3D.new()
-	mi.mesh = _sphere
+	mi.mesh = _quad
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var m := _glow_mat(c, 2.5)
+	var fire := c == FIRE and dur >= 0.25
+	var m := _sprite_mat(_fire_tex if fire else _flash_tex, Color.WHITE if fire else c, 1.8, true)
 	mi.material_override = m
 	mi.position = p
 	mi.scale = Vector3.ONE * r0 * 2.0
@@ -124,20 +144,24 @@ func puff(p: Vector3, c: Color, r0: float, r1: float, dur: float, rise: float) -
 	_puffs.append({"node": mi, "mat": m, "t": 0.0, "dur": dur, "r0": r0, "r1": r1, "rise": rise, "base": m.albedo_color})
 
 
-func smoke(p: Vector3, size: float, dur: float) -> void:
-	for i in 3:
+func smoke(p: Vector3, size: float, dur: float, count := 3) -> void:
+	for i in count:
+		if _puffs.size() >= _puff_limit: return
 		var mi := MeshInstance3D.new()
-		mi.mesh = _sphere
+		mi.mesh = _quad
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		var m := _glow_mat(Color(0.16, 0.14, 0.12, 0.55), 1.0, false)
+		var m := _sprite_mat(_smoke_tex, Color(0.27, 0.26, 0.24, 0.48))
 		mi.material_override = m
 		mi.position = p + Vector3(randf_range(-0.2, 0.2), i * 0.15, randf_range(-0.2, 0.2))
+		mi.scale = Vector3.ONE * size * 0.6
+		mi.visible = i == 0
 		add_child(mi)
 		_puffs.append({"node": mi, "mat": m, "t": -i * 0.12, "dur": dur, "r0": size * 0.3, "r1": size, "rise": 0.9, "base": m.albedo_color})
 
 
 ## Red ring on the ground where lightning will strike.
 func _warn_ring(p: Vector3, r: float) -> void:
+	# Telegraphs stay visible even when cosmetic particles reach their cap.
 	var mi := MeshInstance3D.new()
 	mi.mesh = _ring_mesh
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -149,6 +173,7 @@ func _warn_ring(p: Vector3, r: float) -> void:
 
 
 func _beam(a: Vector3, b: Vector3, c: Color, width := 1.0, dur := 0.16) -> void:
+	if _beams.size() >= 48: return
 	var mi := MeshInstance3D.new()
 	mi.mesh = _beam_mesh
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -190,6 +215,8 @@ func sync(dt: float, _alpha: float) -> void:
 		f.t += dt
 		var k: float = f.t / f.dur
 		var n: MeshInstance3D = f.node
+		n.visible = f.t >= 0.0
+		if not n.visible: continue
 		if k >= 1.0:
 			n.queue_free()
 			_puffs.remove_at(i)
@@ -248,8 +275,8 @@ func _sync_shells(dt: float) -> void:
 		if p.weapon == "rocket":
 			v.trail -= dt
 			if v.trail <= 0.0:
-				v.trail = 0.05
-				puff(pos, Color(0.55, 0.5, 0.45, 0.35), 0.05, 0.22, 0.6, 0.2)
+				v.trail = 0.1 if EnvBuilder.is_mobile() else 0.065
+				smoke(pos, 0.22, 0.6, 1)
 	for p in _shells.keys():
 		if not seen.has(p):
 			_shells[p].node.queue_free()

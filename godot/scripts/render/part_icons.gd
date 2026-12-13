@@ -67,8 +67,8 @@ static func build(kind: String) -> Node3D:
 	label.text = Cfg.PART_LABELS[kind].to_upper()
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	label.font_size = 64
-	label.pixel_size = 0.0055
-	label.outline_size = 12
+	label.pixel_size = 0.0025
+	label.outline_size = 8
 	label.modulate = col.lightened(0.3)
 	label.outline_modulate = Color(0, 0, 0, 0.85)
 	label.position.y = -0.62

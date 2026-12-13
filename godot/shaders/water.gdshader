@@ -4,27 +4,32 @@ render_mode cull_disabled;
 #include "res://shaders/seasons.gdshaderinc"
 
 uniform float time_s = 0.0;
+// Reuse the generated wind-ripple snow maps for frost and small surface waves.
+// Motion is UV advection; surface detail is always sampled from bitmaps.
+uniform sampler2D frost_color : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D ripple_normal : hint_normal, filter_linear_mipmap, repeat_enable;
 
 varying vec3 w_pos;
 
 void vertex() {
 	w_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	TANGENT = vec3(1.0, 0.0, 0.0);
+	BINORMAL = vec3(0.0, 0.0, -1.0);
 }
 
 void fragment() {
 	vec2 xz = w_pos.xz;
 	vec4 sw = season_weights(xz);
-	float r1 = s_noise(xz * 3.0 + vec2(time_s * 0.25, time_s * 0.1));
-	float r2 = s_noise(xz * 7.0 - vec2(time_s * 0.4, -time_s * 0.2));
-	vec3 n_tan = normalize(vec3((r1 - 0.5) * 0.6 + (r2 - 0.5) * 0.3, (r2 - 0.5) * 0.6, 1.0));
-	// open water everywhere except winter, where ponds freeze to cracked ice
+	vec3 r1 = texture(ripple_normal, xz * 0.65 + vec2(time_s * 0.018, time_s * 0.009)).rgb;
+	vec3 r2 = texture(ripple_normal, xz * 1.1 - vec2(time_s * 0.012, -time_s * 0.016)).rgb;
+	// Open water except in winter, where ponds freeze under windblown frost.
 	float ice = sw.x;
-	float cracks = smoothstep(0.02, 0.0, abs(s_noise(xz * 2.5) - 0.5)) * 0.6;
 	vec3 water = vec3(0.07, 0.1, 0.1);
-	vec3 icec = mix(vec3(0.68, 0.78, 0.84), vec3(0.45, 0.55, 0.62), cracks + s_noise(xz * 1.3) * 0.3);
+	vec3 icec = texture(frost_color, xz * 0.45).rgb * vec3(0.64, 0.76, 0.84);
 	ALBEDO = mix(water, icec, ice);
 	METALLIC = 0.0;
-	ROUGHNESS = mix(0.04, 0.25, ice);
+	ROUGHNESS = mix(0.16, 0.38, ice);
 	SPECULAR = mix(0.9, 0.5, ice);
-	NORMAL_MAP = mix(n_tan * 0.5 + 0.5, vec3(0.5, 0.5, 1.0), ice);
+	NORMAL_MAP = mix(mix(r1, r2, 0.5), texture(ripple_normal, xz * 0.45).rgb, ice);
+	NORMAL_MAP_DEPTH = mix(0.18, 0.3, ice);
 }

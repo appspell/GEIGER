@@ -150,6 +150,8 @@ func _foliage(snow: float, sway: float, surface := "leaves") -> ShaderMaterial:
 	var mat := ShaderMaterial.new()
 	mat.shader = load("res://shaders/foliage.gdshader")
 	mat.set_shader_parameter("snow", snow)
+	mat.set_shader_parameter("snow_color", load("res://assets/textures/snow_albedo.png"))
+	mat.set_shader_parameter("snow_normal", load("res://assets/textures/snow_normal.png"))
 	mat.set_shader_parameter("surface_color", load("res://assets/textures/%s_albedo.png" % surface))
 	mat.set_shader_parameter("surface_normal", load("res://assets/textures/%s_normal.png" % surface))
 	mat.set_shader_parameter("sway_amount", sway)
@@ -214,6 +216,7 @@ func _build_snow(m: GameMap, seasons: Seasons, mobile: bool) -> void:
 		q.size = Vector2(0.07, 0.07)
 		var flake := ShaderMaterial.new()
 		flake.shader = load("res://shaders/snowflake.gdshader")
+		flake.set_shader_parameter("flake_texture", load("res://assets/textures/fx/snow.png"))
 		q.material = flake
 		snow.draw_pass_1 = q
 		snow.position = Vector3(p.x, 10, p.y)

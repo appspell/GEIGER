@@ -198,7 +198,14 @@ static func merge(root: Node3D) -> Node3D:
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
 		for item in buckets[mat]:
-			st.append_from(item[0], 0, item[1])
+			# append_from mixes vertex streams but does not invent indices for
+			# unindexed inputs. A later indexed primitive otherwise hides all
+			# earlier unindexed armour/roofs. Normalize before concatenating.
+			var part := SurfaceTool.new()
+			part.create_from(item[0], 0)
+			part.deindex()
+			st.append_from(part.commit(), 0, item[1])
+		st.index()
 		var mi := MeshInstance3D.new()
 		mi.mesh = st.commit()
 		mi.material_override = mat
