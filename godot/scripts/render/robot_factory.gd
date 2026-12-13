@@ -13,8 +13,8 @@ static func build(d: GDesign, side: int, faction_id: String) -> Dictionary:
 	var f: Dictionary = Factions.get_data(faction_id)
 	var team := Color("#35d6ff") if side == 0 else Color("#ff5a3c")
 	var mats := {
-		"paint": P.paint(f.paint, 0.7 if faction_id == "kettle" else 0.45),
-		"trim": P.paint(f.trim, 0.75),
+		"paint": SurfaceLibrary.material(faction_id, Color.WHITE, 0.95, 0.45 if faction_id == "kettle" else 0.25, 1.8, 0.75),
+		"trim": SurfaceLibrary.material(faction_id, Color("#9b9d96"), 0.95, 0.4, 1.5, 0.6),
 		"steel": P.metal(Color("#b9b2a6"), 0.3),
 		"dark": P.metal(Color("#2a2520"), 0.65),
 		"rubber": P.rubber(),

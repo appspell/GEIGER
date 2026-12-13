@@ -19,6 +19,7 @@ window/size/viewport_height=900
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 window/handheld/orientation=4
+window/hdr/request_hdr_output=true
 
 [input_devices]
 pointing/emulate_touch_from_mouse=false
@@ -28,6 +29,7 @@ pointing/emulate_mouse_from_touch=true
 renderer/rendering_method="forward_plus"
 renderer/rendering_method.mobile="mobile"
 anti_aliasing/quality/msaa_3d=2
+viewport/hdr_2d=true
 textures/vram_compression/import_etc2_astc=true
 lights_and_shadows/directional_shadow/size=4096
 lights_and_shadows/directional_shadow/size.mobile=2048

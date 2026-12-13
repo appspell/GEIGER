@@ -22,5 +22,19 @@ func _init() -> void:
 				tile.resize(256, 256, Image.INTERPOLATE_LANCZOS)
 				var path := "res://assets/textures/%s_%s.png" % [SETS[sheet][col], MAPS[row]]
 				assert(tile.save_png(path) == OK)
-	print("Extracted 48 authored texture maps (256px each).")
+	for faction in ["ironmark", "hoarfrost", "stiltborn", "kettle"]:
+		var src := Image.load_from_file("res://assets/textures/generated/%s_atlas.png" % faction)
+		assert(src != null and not src.is_empty())
+		var maps := ["albedo", "normal", "height", "roughness"]
+		for i in 4:
+			var col := i % 2
+			var row := i / 2
+			var x0 := roundi(src.get_width() * col / 2.0)
+			var y0 := roundi(src.get_height() * row / 2.0)
+			var x1 := roundi(src.get_width() * (col + 1) / 2.0)
+			var y1 := roundi(src.get_height() * (row + 1) / 2.0)
+			var tile := src.get_region(Rect2i(x0, y0, x1 - x0, y1 - y0))
+			tile.resize(512, 512, Image.INTERPOLATE_LANCZOS)
+			assert(tile.save_png("res://assets/textures/%s_%s.png" % [faction, maps[i]]) == OK)
+	print("Extracted 48 shared 256px maps and 16 faction 512px maps.")
 	quit()

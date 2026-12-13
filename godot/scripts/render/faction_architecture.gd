@@ -6,7 +6,7 @@ const M = preload("res://scripts/render/building_mats.gd")
 ## Shared sockets, four different architectural envelopes. Called before merging.
 static func hall(n: Node3D, faction: String, factory: bool) -> void:
 	var f := Factions.get_data(faction)
-	var paint := P.paint(f.paint)
+	var paint := SurfaceLibrary.material(faction, Color.WHITE, 0.95, 0.3, 0.9, 0.65)
 	var trim := P.metal(f.trim, 0.6)
 	var concrete := M.concrete()
 	var origin := Vector3.ZERO if factory else Vector3(-0.2, 0, -0.35)

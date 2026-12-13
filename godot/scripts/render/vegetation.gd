@@ -16,7 +16,7 @@ var _mats: Array[ShaderMaterial] = []
 func build(m: GameMap, hf: Heightfield, seasons: Seasons, mobile: bool) -> void:
 	var rng := GRng.new(m.seed + 777)
 	var in_field := TerrainBuilder.field_mask(m)
-	_build_grass(m, hf, rng, in_field, 3.0 if mobile else 7.0)
+	_build_grass(m, hf, rng, in_field, 1.4 if mobile else 3.0)
 	_build_trees(m, hf, rng, seasons, mobile)
 	_build_snow(m, seasons, mobile)
 
@@ -70,7 +70,7 @@ func _build_grass(m: GameMap, hf: Heightfield, rng: GRng, in_field: Callable, de
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_custom_data = true
-	mm.mesh = _tuft_mesh(22, 0.36)
+	mm.mesh = _tuft_mesh(10, 0.24)
 	mm.instance_count = xforms.size()
 	for i in xforms.size():
 		mm.set_instance_transform(i, xforms[i])
@@ -136,7 +136,7 @@ func _build_trees(m: GameMap, hf: Heightfield, rng: GRng, seasons: Seasons, mobi
 	trunk_mesh.bottom_radius = 0.07
 	trunk_mesh.height = 1.0
 	trunk_mesh.radial_segments = 6
-	_add_mm(_offset(trunk_mesh, 0.5), trunks, trunk_col, _foliage(0.0, 0.0), true)
+	_add_mm(_offset(trunk_mesh, 0.5), trunks, trunk_col, _foliage(0.0, 0.0, "bark"), true)
 	var fir_cols: Array[Color] = []
 	fir_cols.resize(firs.size())
 	fir_cols.fill(Color("#2c4529"))
@@ -144,10 +144,12 @@ func _build_trees(m: GameMap, hf: Heightfield, rng: GRng, seasons: Seasons, mobi
 	_add_mm(_clumped_crown(), leafy, leafy_col, _foliage(0.0, 0.05), true)
 
 
-func _foliage(snow: float, sway: float) -> ShaderMaterial:
+func _foliage(snow: float, sway: float, surface := "leaves") -> ShaderMaterial:
 	var mat := ShaderMaterial.new()
 	mat.shader = load("res://shaders/foliage.gdshader")
 	mat.set_shader_parameter("snow", snow)
+	mat.set_shader_parameter("surface_color", load("res://assets/textures/%s_albedo.png" % surface))
+	mat.set_shader_parameter("surface_normal", load("res://assets/textures/%s_normal.png" % surface))
 	mat.set_shader_parameter("sway_amount", sway)
 	_mats.append(mat)
 	return mat
@@ -203,7 +205,7 @@ func _build_snow(m: GameMap, seasons: Seasons, mobile: bool) -> void:
 		pm.initial_velocity_min = 1.2
 		pm.initial_velocity_max = 2.0
 		pm.gravity = Vector3(0, -0.3, 0)
-		pm.turbulence_enabled = true
+		pm.turbulence_enabled = not mobile
 		pm.turbulence_noise_strength = 0.6
 		snow.process_material = pm
 		var q := QuadMesh.new()

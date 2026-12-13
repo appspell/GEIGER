@@ -26,3 +26,22 @@ static func material(surface: String, tint := Color.WHITE, roughness := 0.85, me
 	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	_cache[key] = m
 	return m
+
+
+static func ground_array(map: String) -> Texture2DArray:
+	var key := "ground_array_" + map
+	if _cache.has(key):
+		return _cache[key]
+	var images: Array[Image] = []
+	for surface in ["grass", "leaves", "snow", "rock"]:
+		var tex: Texture2D = load("res://assets/textures/%s_%s.png" % [surface, map])
+		var img := tex.get_image()
+		if img.is_compressed(): img.decompress()
+		img.convert(Image.FORMAT_RGB8)
+		if not img.has_mipmaps(): img.generate_mipmaps()
+		images.append(img)
+	var array := Texture2DArray.new()
+	var err := array.create_from_images(images)
+	assert(err == OK)
+	_cache[key] = array
+	return array

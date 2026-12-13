@@ -49,19 +49,13 @@ func start_match(seed: int, level: String) -> void:
 
 	var seasons := Factions.quadrant_seasons(world.factions[0], world.factions[1])
 	var corner := Vector4(SEASON_ID[seasons[0]], SEASON_ID[seasons[1]], SEASON_ID[seasons[2]], SEASON_ID[seasons[3]])
-	var detail := NoiseTexture2D.new()
-	detail.as_normal_map = true
-	detail.bump_strength = 4.0
-	detail.seamless = true
-	var dn := FastNoiseLite.new()
-	dn.frequency = 0.05
-	detail.noise = dn
 	terrain_mat = ShaderMaterial.new()
 	terrain_mat.shader = load("res://shaders/terrain.gdshader")
 	terrain_mat.set_shader_parameter("corner_season", corner)
 	terrain_mat.set_shader_parameter("map_size", Vector2(map.w, map.h))
 	terrain_mat.set_shader_parameter("territory", ImageTexture.create_from_image(TerrainBuilder.territory_image(map)))
-	terrain_mat.set_shader_parameter("detail_normal", detail)
+	terrain_mat.set_shader_parameter("ground_color", SurfaceLibrary.ground_array("albedo"))
+	terrain_mat.set_shader_parameter("ground_normal", SurfaceLibrary.ground_array("normal"))
 	add_child(TerrainBuilder.build_terrain(map, hf, terrain_mat))
 	water_mat = ShaderMaterial.new()
 	water_mat.shader = load("res://shaders/water.gdshader")
