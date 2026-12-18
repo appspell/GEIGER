@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>GEIGER — прогресс</title>
+<title>GEIGER: early prototype progress</title>
 <meta name="claude:search" content="Progress report for GEIGER, an original real-time robot strategy game set in a retro-atomic desert wasteland, running on iPhone, Android and Mac. The page shows device screenshots, platform status, the features built so far, how the adaptive difficulty behaves and what comes next. Similar to a game devlog or build status page.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&family=IBM+Plex+Sans:wght@400;600&display=swap" rel="stylesheet">
@@ -49,75 +49,75 @@ footer{padding:28px 0 40px;color:var(--dim);font-size:14px}
 <header>
  <div class="wrap">
   <div>
-   <h1>GEIGER играется на iPhone, Android и Mac</h1>
-   <p>Ретро-атомная пустошь, роботы из деталей, захват фабрик и баз. Каждый матч на новой случайной карте. Одна общая кодовая база на TypeScript и three.js, нативные оболочки на Capacitor.</p>
+   <h1>GEIGER runs on iPhone, Android and Mac</h1>
+   <p>A retro-atomic wasteland, robots built from parts, factories and bases to capture. Every match is on a new random map. One shared TypeScript and three.js codebase with native Capacitor shells. This page covers the early web prototype, not the current Godot game.</p>
    <div class="plat">
-    <div><b>iPhone</b><span>симулятор iPhone 15 Pro · проверено</span></div>
-    <div><b>Android</b><span>эмулятор Pixel · проверено</span></div>
-    <div><b>Mac</b><span>Mac Catalyst · окно запущено</span></div>
+    <div><b>iPhone</b><span>iPhone 15 Pro simulator · checked</span></div>
+    <div><b>Android</b><span>Pixel emulator · checked</span></div>
+    <div><b>Mac</b><span>Mac Catalyst · window launched</span></div>
    </div>
-   <p>Код: <a class="k" href="https://github.com/appspell/GEIGER">github.com/appspell/GEIGER</a></p>
+   <p>Code: <a class="k" href="https://github.com/appspell/GEIGER">github.com/appspell/GEIGER</a></p>
   </div>
-  <img class="hero" src="11-android-assembly-preview.jpg" alt="Сборочный цех на Android: 3D-превью гусеничного робота и выбор деталей">
+  <img class="hero" src="11-android-assembly-preview.jpg" alt="Assembly bay on Android: 3D preview of a tracked robot and the parts to choose from">
  </div>
 </header>
 
 <main class="wrap">
  <section>
-  <h2>Скриншоты с устройств</h2>
+  <h2>Device screenshots</h2>
   <div class="grid" id="shots"></div>
-  <p class="note">Два нижних кадра сделаны на более ранней сборке, ещё до смены неба и моделей роботов.</p>
+  <p class="note">The last two shots are from an earlier build, before the sky and robot models changed.</p>
  </section>
 
  <section>
-  <h2>Что уже работает</h2>
+  <h2>What already works</h2>
   <div class="feat" id="feats"></div>
  </section>
 
  <section>
-  <h2>Сложность Normal подстраивается под игрока</h2>
-  <p>Тот же ИИ противника против игроков разной силы в headless-симуляции. Столбик — сложность противника в конкретную минуту, от 0 (мягко) до 1 (жёстко).</p>
+  <h2>Normal difficulty adapts to the player</h2>
+  <p>The same enemy AI against players of different strength in a headless simulation. Each bar is the enemy difficulty in one minute, from 0 (gentle) to 1 (hard).</p>
   <div class="runs" id="runs"></div>
-  <p class="note">Против сильного игрока сложность упирается в максимум за пару минут. Против среднего партия идёт 13–20 минут, сложность ходит волнами. Слабому дают дожить до 13-й минуты без атак. Бездействующего не трогают: противник ждёт и подсказывает, куда нажать.</p>
+  <p class="note">Against a strong player, difficulty reaches its maximum within a couple of minutes. Against an average player, a match lasts 13–20 minutes and difficulty moves in waves. A weak player gets until minute 13 without attacks. An idle player is left alone: the enemy waits, and the game hints where to tap.</p>
  </section>
 
  <section>
-  <h2>Дальше</h2>
+  <h2>Next</h2>
   <ol>
-   <li>Реалистичные бункеры и фабрики (бетон, трубы, перила), чтобы постройки дотягивали до новых роботов.</li>
-   <li>Локализация интерфейса на русский.</li>
-   <li>Иконка, splash-экран и подготовка к TestFlight и Google Play.</li>
-   <li>Проверка производительности на реальных телефонах.</li>
+   <li>Realistic bunkers and factories (concrete, pipes, railings), so the buildings match the new robots.</li>
+   <li>Russian localisation of the interface.</li>
+   <li>Icon, splash screen and preparation for TestFlight and Google Play.</li>
+   <li>Performance checks on real phones.</li>
   </ol>
  </section>
 </main>
-<footer class="wrap">Отчёт о сборке GEIGER. Скриншоты сняты на симуляторе iOS, эмуляторе Android и на Mac.</footer>
+<footer class="wrap">GEIGER build report. Screenshots were taken on the iOS simulator, the Android emulator and a Mac.</footer>
 
 <script>
 {
  const shots=[
-  ['09-android-geiger.jpg','Android: робот идёт к фабрике, только что захвачена фабрика ракет'],
-  ['10-ios-assembly-preview.jpg','iPhone: сборочный цех с живым 3D-превью'],
-  ['08-ios-game.jpg','iPhone: старт партии, токсичные лужи и фабрики'],
-  ['06-macos.jpg','Mac: нативное окно, bloom и вечерние тени'],
-  ['05-android-game.jpg','Android, ранняя сборка: роботы выходят на захват'],
-  ['02-battle-web.jpg','Ранняя сборка: бой у фабрики']
+  ['09-android-geiger.jpg','Android: a robot heads for a factory; a rocket factory has just been captured'],
+  ['10-ios-assembly-preview.jpg','iPhone: assembly bay with a live 3D preview'],
+  ['08-ios-game.jpg','iPhone: start of a match, toxic pools and factories'],
+  ['06-macos.jpg','Mac: native window, bloom and evening shadows'],
+  ['05-android-game.jpg','Android, early build: robots set out to capture'],
+  ['02-battle-web.jpg','Early build: a fight by a factory']
  ];
  document.getElementById('shots').innerHTML=shots.map(([f,c])=>`<figure><img loading="lazy" src="${f}" alt="${c}"><figcaption>${c}</figcaption></figure>`).join('');
  const feats=[
-  ['Случайные карты','Каждый матч новая карта с центральной симметрией. Базы в углах, у каждой стороны по фабрике каждого типа, нейтральные базы и бонусные фабрики в центре, мезы и лужи делят поле на проходы.'],
-  ['Роботы из деталей','3 шасси, 3 вида оружия в любых сочетаниях, ядерный заряд и прицельный компьютер. Живое 3D-превью перед постройкой.'],
-  ['Экономика и захват','Захваченные фабрики каждый день дают кредиты и свои детали. У баз есть турель, поэтому одиночный робот базу не возьмёт.'],
-  ['Приказы','Захват, охота, штурм, охрана. Касание по земле, врагу или зданию отдаёт приказ сразу.'],
-  ['Адаптивный противник','Мирные первые минуты. Дальше противник смягчается, когда игрок проигрывает или застрял, и усиливается, когда игрок побеждает.'],
-  ['Атмосфера','PBR-модели со ржавчиной и сколами, шейдеры песка и токсичных луж, ЛЭП, эстакада, аэростаты, ящерицы и грифы. Своё радио-свинговое музыкальное сопровождение.']
+  ['Random maps','Every match has a new map with central symmetry. Bases sit in the corners, each side has one factory of every type, neutral bases and bonus factories are in the centre, and mesas and pools divide the field into passages.'],
+  ['Robots built from parts','3 chassis, 3 weapons in any combination, a nuclear charge and a targeting computer. Live 3D preview before building.'],
+  ['Economy and capture','Captured factories give credits and their own parts every day. Bases have a turret, so a lone robot cannot take one.'],
+  ['Orders','Capture, hunt, assault, guard. Tapping the ground, an enemy or a building gives an order at once.'],
+  ['Adaptive enemy','The first minutes are peaceful. After that the enemy eases off when the player is losing or stuck, and gets stronger when the player is winning.'],
+  ['Atmosphere','PBR models with rust and chipped paint, sand and toxic pool shaders, power lines, an overpass, balloons, lizards and vultures. Its own radio-swing music.']
  ];
  document.getElementById('feats').innerHTML=feats.map(([t,d])=>`<div><b>${t}</b><p>${d}</p></div>`).join('');
  const runs=[
-  ['Сильный игрок','победа за 2,4 мин',[.21,.56,.95]],
-  ['Средний игрок','20 мин, ничья',[.21,.18,.95,1,.51,.07,.6,.39,.46,.56,.67,.44,.78,.72,.32,.52,.42,.33,.69,.36]],
-  ['Слабый игрок','20 мин, первая атака на 13,7',[.21,.06,0,.02,0,0,0,0,0,0,0,0,0,0,0,0,.06,0,.18,.26]],
-  ['Застрявший','20 мин, не атакован',[.2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]]
+  ['Strong player','win in 2.4 min',[.21,.56,.95]],
+  ['Average player','20 min, draw',[.21,.18,.95,1,.51,.07,.6,.39,.46,.56,.67,.44,.78,.72,.32,.52,.42,.33,.69,.36]],
+  ['Weak player','20 min, first attack at 13.7',[.21,.06,0,.02,0,0,0,0,0,0,0,0,0,0,0,0,.06,0,.18,.26]],
+  ['Stuck player','20 min, never attacked',[.2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]]
  ];
  document.getElementById('runs').innerHTML=runs.map(([n,s,v])=>`<div class="run"><div><b>${n}</b><br><small>${s}</small></div><div class="bars">${v.map(x=>`<i style="height:${Math.max(4,x*100)}%"></i>`).join('')}</div></div>`).join('');
 }

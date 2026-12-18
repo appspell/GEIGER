@@ -190,3 +190,4 @@ Docs, captures and export configuration only; no game code changed. Uncommitted 
 - `54-gameplay-trailer.mp4`: 35 s, 1280×720, 30 FPS, H.264 SDR, Godot Movie Maker; assembly bay, then AI matches from seeds 42 and 12345. `55-gameplay-preview.webp` is an excerpt for the README. A temporary camera script outside the repository chose the shots.
 - `56-four-factions.png`: crop of `42-restored-faction-models.png`. `docs/social-preview.jpg`: crop of 50 with a title added, so it is a promo image, not a plain screenshot.
 - `godot/THIRD_PARTY_NOTICES.txt`: Godot and component licences, generated from the engine, plus Kenney. Every export preset packs it through `include_filter`; regenerate it when the engine version changes.
+- User decision: everything on GitHub is in English only. Removed the Russian line from `README.md` and translated `docs/progress/index.html` (early web prototype report).

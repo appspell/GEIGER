@@ -5,9 +5,6 @@ factories and fight three rival commanders.** It is an original game, inspired b
 of ZX Spectrum strategy such as [Nether Earth](https://en.wikipedia.org/wiki/Nether_Earth) (1987).
 Made with Godot 4 for Android, iOS, macOS, Windows, Linux and the web browser.
 
-*Стратегия в реальном времени: собирай роботов по частям, захватывай заводы и базы. Вдохновлена
-играми для ZX Spectrum, такими как Nether Earth.*
-
 [**Download for Android (APK)**](https://github.com/appspell/GEIGER/releases/latest/download/GEIGER.apk)
 · [**Play in the browser**](https://appspell.github.io/GEIGER/)
 · [**All downloads**](https://github.com/appspell/GEIGER/releases/latest)
