@@ -177,3 +177,16 @@ Baseline: `06d9190`. Scope is art/rendering only; keep Claude's economy, AI, con
 - Re-ran art and effect tests after texture extraction: 360 designs, no failures; particle lifecycle/limits/alpha tests, no failures. Graphical game logs for the final captures contain no script/shader errors.
 - `49-gameplay-art-review.mp4`: 20.0 s, 1600×900, 24 FPS, H.264 SDR, seed 894345 after 180 simulated seconds. Recorded by Godot Movie Maker, then lossily encoded to MP4 (4.7 MB). Checked an exported mid-clip frame for correct colours/materials. This is actual AI gameplay, not a concept animation. Recording speed is not a device-performance benchmark.
 - Art review pass complete. Remaining limits: approximate generated PBR alignment, deliberately low-poly mobile silhouettes, no new physical-phone performance measurement; the new effects use documented CC0 raster artwork while image generation is quota-limited. No gameplay balancing or UI flow changes in this pass.
+
+## 2026-12-18 — Claude: public README, new captures, desktop and web export presets
+
+Docs, captures and export configuration only; no game code changed. Uncommitted UI edits in `godot/scripts/main.gd` and `godot/scripts/ui/` were already in the checkout and were left alone. All captures and builds below come from a clean copy of `e4ca0e6`, without those edits.
+
+- `README.md` rewritten for players first: an original game inspired by Nether Earth, not a remake (user decision; keep the name out of titles and promo art), downloads per platform, controls, then developer sections. The download and browser links work only after a GitHub release and GitHub Pages are published.
+- `godot/export_presets.cfg`: added Web (no threads, so it needs no special server headers), macOS (universal, ad-hoc signed), Windows and Linux presets. All four and Android export without script errors.
+- Checked: web build in a browser (menu, match, assembly bay with 3D preview), macOS app, Android APK start screen on a Pixel 9 Pro emulator. Windows and Linux builds were not run. `art_test` and `fx_test` pass; `sim_test -- 5 1` finished with a winner.
+- Known: in the web build the `✕` and `▼` glyphs show as boxes, because the browser has no system font fallback. Needs a bundled font or drawn icons.
+- `50-winter-march.png`, `52-base-siege.png`, `53-factory-capture.png`: live AI-vs-AI matches, seeds 12345, 42, 2026. `51-assembly-bay.png`: assembly bay, seed 777, with credits raised to 60 for the capture.
+- `54-gameplay-trailer.mp4`: 35 s, 1280×720, 30 FPS, H.264 SDR, Godot Movie Maker; assembly bay, then AI matches from seeds 42 and 12345. `55-gameplay-preview.webp` is an excerpt for the README. A temporary camera script outside the repository chose the shots.
+- `56-four-factions.png`: crop of `42-restored-faction-models.png`. `docs/social-preview.jpg`: crop of 50 with a title added, so it is a promo image, not a plain screenshot.
+- `godot/THIRD_PARTY_NOTICES.txt`: Godot and component licences, generated from the engine, plus Kenney. Every export preset packs it through `include_filter`; regenerate it when the engine version changes.

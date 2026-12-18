@@ -1,23 +1,61 @@
-# GEIGER
+# GEIGER: a robot-building real-time strategy game
 
-Real-time robot strategy for iPhone, Android and macOS. Dieselpunk countryside split into four
-seasons, four factions of walking machines. You and three rival commanders build robots part by
-part, seize factories and fight over every base.
+**GEIGER is a free real-time strategy game where you build walking war machines part by part, seize
+factories and fight three rival commanders.** It is an original game, inspired by childhood memories
+of ZX Spectrum strategy such as [Nether Earth](https://en.wikipedia.org/wiki/Nether_Earth) (1987).
+Made with Godot 4 for Android, iOS, macOS, Windows, Linux and the web browser.
 
-![Four-faction match](docs/screenshots/46-gameplay-materials.png)
+*Стратегия в реальном времени: собирай роботов по частям, захватывай заводы и базы. Вдохновлена
+играми для ZX Spectrum, такими как Nether Earth.*
 
-## Two builds, one game
+[**Download for Android (APK)**](https://github.com/appspell/GEIGER/releases/latest/download/GEIGER.apk)
+· [**Play in the browser**](https://appspell.github.io/GEIGER/)
+· [**All downloads**](https://github.com/appspell/GEIGER/releases/latest)
+· [**Watch gameplay (35 s)**](docs/screenshots/54-gameplay-trailer.mp4)
 
-| | Godot 4 (`godot/`) | Web prototype (`src/`) |
+[![GEIGER gameplay: assembling a robot, then battles between four factions](docs/screenshots/55-gameplay-preview.webp)](docs/screenshots/54-gameplay-trailer.mp4)
+
+| | |
+|---|---|
+| ![Robots marching through snow](docs/screenshots/50-winter-march.png) | ![Assembly bay: chassis, weapons and modules with a 3D preview](docs/screenshots/51-assembly-bay.png) |
+| ![Robots gathered around a base](docs/screenshots/52-base-siege.png) | ![Capturing a fusion factory](docs/screenshots/53-factory-capture.png) |
+
+All pictures and video are captured from the game engine. The battles are AI against AI.
+
+> GEIGER is an independent project. It is not a port or an official remake or sequel of Nether Earth,
+> and it is not affiliated with, endorsed by or connected to its authors, publishers or rights
+> holders. It contains no code, graphics, text or sound from that game. "Nether Earth" is mentioned
+> only to say what inspired this project; the name belongs to its owner.
+
+## Download and play
+
+| Platform | How to play | Status |
 |---|---|---|
-| Status | main line, playable | first prototype, frozen |
-| Players | you + 3 AI, free-for-all | you + 1 AI |
-| Renderer | Godot 4.8 Forward+ (desktop), Mobile (phones) | three.js in a Capacitor WebView |
-| Controls | touch and mouse: assembly bay with 3D preview, selection, orders, minimap, menus | same |
-| Platforms | iOS and Android presets (debug-signed); macOS preset pending | iOS, Android, macOS (Mac Catalyst) |
-| Not yet in Godot | sound and music | — |
+| **Android** | [Download GEIGER.apk](https://github.com/appspell/GEIGER/releases/latest/download/GEIGER.apk) | Android 7.0 or newer, 64-bit ARM |
+| **Web** | [Play in the browser](https://appspell.github.io/GEIGER/), about 62 MB to load | Needs WebGL 2; simpler graphics than the apps |
+| **macOS** | [GEIGER-macOS.zip](https://github.com/appspell/GEIGER/releases/latest/download/GEIGER-macOS.zip) | Apple silicon and Intel |
+| **Windows** | [GEIGER-Windows.exe](https://github.com/appspell/GEIGER/releases/latest/download/GEIGER-Windows.exe) | 64-bit; builds, not tested yet |
+| **Linux** | [GEIGER-Linux.x86_64](https://github.com/appspell/GEIGER/releases/latest/download/GEIGER-Linux.x86_64) | 64-bit; builds, not tested yet |
+| **iPhone, iPad** | [Build it from source](#build-from-source) with Xcode | No public download |
 
-The Godot build replaces the web prototype; the rules below are the Godot ones.
+**Installing the APK:** open the link on your phone, tap the downloaded file, and allow your browser
+to install unknown apps when Android asks. The game is not on Google Play.
+
+**First start on macOS:** the app is not notarized, so macOS blocks it once. Open it, then choose
+**Open Anyway** in System Settings → Privacy & Security.
+
+The game has no sound or music yet.
+
+## Controls
+
+| Action | Touch | Mouse and keyboard |
+|---|---|---|
+| Build a robot | tap your glowing base | click your glowing base |
+| Select a robot | tap it, or **All** for every robot | click it, or **All** |
+| Move, attack or capture | tap the ground, an enemy or a building | click the ground, an enemy or a building |
+| Move the camera | drag, or tap the minimap | drag, WASD or arrow keys, or click the minimap |
+| Zoom | pinch | mouse wheel |
+| Rotate | twist two fingers | right-drag, or Q and E |
 
 ## How it plays
 
@@ -54,6 +92,8 @@ The Godot build replaces the web prototype; the rules below are the Godot ones.
 
 ## Factions and seasons
 
+![Walkers of the four factions](docs/screenshots/56-four-factions.png)
+
 Every faction can build every chassis, each with its own hull and running gear.
 
 | Faction | Season | Machines | Architecture |
@@ -65,17 +105,97 @@ Every faction can build every chassis, each with its own hull and running gear.
 
 Team colours: you cyan, rivals red, violet and amber.
 
-## Art rules
+# For developers
 
-- **No procedural textures.** Surfaces come from AI-generated texture sheets
-  (`godot/assets/textures/generated/`), sliced into albedo, normal, height and roughness maps by
-  `godot/tools/extract_texture_sheets.gd`. Smoke, fire, flashes and snowflakes are Kenney CC0 raster
-  art (`godot/assets/textures/fx/README.md`). Provenance and HDR notes: `docs/art/TEXTURES.md`.
-- Models are built from primitives in code (`godot/scripts/render/`) and merged per material.
-- Agent guidelines for art, construction rules and mobile UI: `AGENTS.md`, `.agents/skills/`.
-- Change history for Claude and Codex: `docs/art/WORK_LOG.md`.
+There are two builds in this repository. The Godot one is the game; the other is kept for reference.
 
-## Godot layout
+| | Godot 4 (`godot/`) | Web prototype (`src/`) |
+|---|---|---|
+| Status | main line, playable | first prototype, frozen |
+| Players | you + 3 AI, free-for-all | you + 1 AI |
+| Renderer | Godot 4.8: Forward+ on desktop, Mobile on phones, Compatibility in the browser | three.js in a Capacitor WebView |
+
+## Build from source
+
+Install [Godot 4.8](https://godotengine.org/download) (standard build) and clone the repository:
+
+```bash
+git clone https://github.com/appspell/GEIGER.git && cd GEIGER
+```
+
+The commands below call Godot as `godot`. On macOS, with the app in `~/Applications`:
+
+```bash
+alias godot=~/Applications/Godot.app/Contents/MacOS/Godot
+```
+
+Import the assets once after cloning, and again after adding a file with a new `class_name`:
+
+```bash
+godot --headless --path godot --import
+```
+
+Run, with optional debug flags after `--`:
+
+```bash
+godot --path godot                                   # start menu, then a match
+godot --path godot -- --demo                         # AI vs AI, fast-forwarded 75 s (--demo-time=N)
+godot --path godot -- --shot=out.png --shot-after=6 --look=base
+godot --path godot -- --ui=bay --shot=out.png        # also: orders, pause, menu, bay2, playtest, tracks
+godot --path godot -- --ui=storm                     # force a hazard: storm, tremor, blizzard
+godot --path godot -- --demo --dist=60               # far view of the map centre
+godot --path godot res://scenes/art_gallery.tscn     # robot and building gallery
+```
+
+Test:
+
+```bash
+godot --headless --path godot --script res://tests/sim_test.gd -- 20 4   # 20 maps, 4 four-AI matches
+godot --headless --path godot --script res://tests/art_test.gd           # 360 robot builds, triangle budgets
+godot --headless --path godot --script res://tests/fx_test.gd            # effect textures, caps, lifetimes
+godot --headless --path godot --script res://tests/ffa_diag.gd           # one four-AI match, status every 2 min
+```
+
+Export (needs the Godot 4.8 export templates; create the output folder first):
+
+```bash
+mkdir -p build/web build/macos build/windows build/linux build/android build/ios
+```
+
+```bash
+godot --headless --path godot --export-release Web ../build/web/index.html
+```
+
+```bash
+godot --headless --path godot --export-release macOS ../build/macos/GEIGER-macOS.zip
+```
+
+```bash
+godot --headless --path godot --export-release Windows ../build/windows/GEIGER-Windows.exe
+```
+
+```bash
+godot --headless --path godot --export-release Linux ../build/linux/GEIGER-Linux.x86_64
+```
+
+Android (Godot's editor settings point to the Android SDK, a JDK such as Android Studio's JBR, and
+`~/.android/debug.keystore`):
+
+```bash
+godot --headless --path godot --export-debug Android ../build/android/GEIGER.apk
+```
+
+iPhone (set your own signing team in `godot/export_presets.cfg`):
+
+```bash
+DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer godot --headless --path godot --export-debug iOS ../build/ios/GEIGER.ipa
+```
+
+```bash
+xcrun devicectl device install app --device <device-id> build/ios/GEIGER.ipa
+```
+
+## Project layout
 
 | Path | What |
 |---|---|
@@ -88,50 +208,6 @@ Team colours: you cyan, rivals red, violet and amber.
 | `godot/shaders` | terrain, water/ice, grass, foliage, flag, snowflakes, health bars |
 | `godot/scripts/art_gallery.gd` | turntable of every faction robot and building |
 | `godot/tests` | headless simulation, art-budget, effects and four-AI diagnostic tests |
-
-## Godot: run and test
-
-Godot 4.8 is expected at `~/Applications/Godot.app`.
-
-```bash
-alias godot=~/Applications/Godot.app/Contents/MacOS/Godot
-```
-
-```bash
-godot --path godot                                   # start menu, then a match
-godot --path godot -- --demo                         # AI vs AI, fast-forwarded 75 s (--demo-time=N)
-godot --path godot -- --shot=out.png --shot-after=6 --look=base
-godot --path godot -- --ui=bay --shot=out.png        # also: orders, pause, menu, bay2, playtest, tracks
-godot --path godot -- --ui=storm                     # force a hazard: storm, tremor, blizzard
-godot --path godot -- --demo --dist=60               # far view of the map centre
-godot --path godot res://scenes/art_gallery.tscn     # robot and building gallery
-```
-
-```bash
-godot --headless --path godot --script res://tests/sim_test.gd -- 20 4   # 20 maps, 4 four-AI matches
-godot --headless --path godot --script res://tests/art_test.gd           # 360 robot builds, triangle budgets
-godot --headless --path godot --script res://tests/fx_test.gd            # effect textures, caps, lifetimes
-godot --headless --path godot --script res://tests/ffa_diag.gd           # one four-AI match, status every 2 min
-```
-
-iOS build and install on a connected iPhone (signing team set in `godot/export_presets.cfg`):
-
-```bash
-DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer godot --headless --path godot --export-debug iOS ../build/ios/GEIGER.ipa
-```
-
-```bash
-xcrun devicectl device install app --device <device-id> build/ios/GEIGER.ipa
-```
-
-Android APK (Godot's editor settings point to the Android SDK, Android Studio's JBR and
-`~/.android/debug.keystore`):
-
-```bash
-godot --headless --path godot --export-debug Android ../build/android/GEIGER.apk
-```
-
-After adding a file with a new `class_name`, run `godot --headless --path godot --import` once.
 
 ## Web prototype
 
@@ -152,7 +228,26 @@ npm run build && npx cap sync
   `LANG=en_US.UTF-8`, and Xcode tools need `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer`.
 - Android: `cd android && ./gradlew assembleDebug`.
 
-## Progress
+## Art and assets
 
-Screenshots and clips of every milestone: `docs/screenshots/` (latest gameplay clip:
-`49-gameplay-art-review.mp4`).
+- Surfaces use AI-generated texture sheets (`godot/assets/textures/generated/`), sliced into albedo,
+  normal, height and roughness maps by `godot/tools/extract_texture_sheets.gd`. No procedural textures.
+- Smoke, fire, flashes and snowflakes are [Kenney](https://kenney.nl) CC0 art; sources and licences
+  are in [fx/README.md](godot/assets/textures/fx/README.md).
+- Models are built from primitives in code (`godot/scripts/render/`) and merged per material.
+- Texture provenance and HDR notes: [TEXTURES.md](docs/art/TEXTURES.md). Change history:
+  [WORK_LOG.md](docs/art/WORK_LOG.md). Agent guidelines: [AGENTS.md](AGENTS.md).
+- Screenshots and clips of every milestone: [docs/screenshots](docs/screenshots).
+
+## Licence
+
+Copyright © 2026 Alexey Glukharev. No open-source licence has been chosen yet, so all rights are
+reserved. You may download and play the published builds for free.
+
+Third-party parts keep their own licences: Godot Engine (MIT) and its components, and Kenney's
+effect textures (CC0). The full notices are in
+[THIRD_PARTY_NOTICES.txt](godot/THIRD_PARTY_NOTICES.txt) and are packed into every build. The web
+prototype also uses three.js and Capacitor (both MIT), installed through npm.
+
+Rights holders with a question or concern can
+[open an issue](https://github.com/appspell/GEIGER/issues).
