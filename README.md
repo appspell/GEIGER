@@ -41,7 +41,7 @@ to install unknown apps when Android asks. The game is not on Google Play.
 **First start on macOS:** the app is not notarized, so macOS blocks it once. Open it, then choose
 **Open Anyway** in System Settings → Privacy & Security.
 
-The game has no sound or music yet.
+Version 0.3 adds sound effects. There is no music yet.
 
 ## Controls
 
@@ -53,6 +53,7 @@ The game has no sound or music yet.
 | Move the camera | drag, or tap the minimap | drag, WASD or arrow keys, or click the minimap |
 | Zoom | pinch | mouse wheel |
 | Rotate | twist two fingers | right-drag, or Q and E |
+| Mute | use the device volume | M |
 
 ## How it plays
 
@@ -150,6 +151,7 @@ Test:
 godot --headless --path godot --script res://tests/sim_test.gd -- 20 4   # 20 maps, 4 four-AI matches
 godot --headless --path godot --script res://tests/art_test.gd           # 360 robot builds, triangle budgets
 godot --headless --path godot --script res://tests/fx_test.gd            # effect textures, caps, lifetimes
+godot --headless --path godot --script res://tests/sfx_test.gd           # sounds and symbol font
 godot --headless --path godot --script res://tests/ffa_diag.gd           # one four-AI match, status every 2 min
 ```
 
@@ -231,6 +233,8 @@ npm run build && npx cap sync
   normal, height and roughness maps by `godot/tools/extract_texture_sheets.gd`. No procedural textures.
 - Smoke, fire, flashes and snowflakes are [Kenney](https://kenney.nl) CC0 art; sources and licences
   are in [fx/README.md](godot/assets/textures/fx/README.md).
+- Sounds are synthesized by `godot/tools/make_sfx.gd`; no recordings are used. The small symbol font is
+  drawn by `godot/tools/make_symbol_font.py`.
 - Models are built from primitives in code (`godot/scripts/render/`) and merged per material.
 - Texture provenance and HDR notes: [TEXTURES.md](docs/art/TEXTURES.md). Change history:
   [WORK_LOG.md](docs/art/WORK_LOG.md). Agent guidelines: [AGENTS.md](AGENTS.md).

@@ -34,6 +34,7 @@ var _pending: Array = []
 
 
 func setup(p_seed: int, p_level: String) -> void:
+	SymbolFont.install()
 	seed = p_seed
 	level = p_level
 	var map := MapGen.generate(seed)
@@ -73,6 +74,7 @@ func setup(p_seed: int, p_level: String) -> void:
 	rig = CameraRig.new()
 	rig.bounds = Vector2(map.w, map.h)
 	add_child(rig)
+	add_child(Sfx.new(self))
 	focus_home()
 
 
