@@ -191,3 +191,12 @@ Docs, captures and export configuration only; no game code changed. Uncommitted 
 - `56-four-factions.png`: crop of `42-restored-faction-models.png`. `docs/social-preview.jpg`: crop of 50 with a title added, so it is a promo image, not a plain screenshot.
 - `godot/THIRD_PARTY_NOTICES.txt`: Godot and component licences, generated from the engine, plus Kenney. Every export preset packs it through `include_filter`; regenerate it when the engine version changes.
 - User decision: everything on GitHub is in English only. Removed the Russian line from `README.md` and translated `docs/progress/index.html` (early web prototype report).
+
+## 2026-12-18 — Claude: sound effects, symbol font, version 0.3
+
+- `scripts/game/sfx.gd` (`Sfx`, added by `Match.setup`): 12 effects driven by `sim_events`, faded by distance from the camera target, 14 voices, 60 ms gap per sound. Button clicks are picked up through `node_added`, so UI scripts needed no change. `M` mutes. No on-screen mute button and no music yet.
+- `tools/make_sfx.gd` synthesizes `assets/audio/*.wav`; no recordings used.
+- `tools/make_symbol_font.py` draws `assets/fonts/symbols.ttf` (✕ ▲ ▼ → ☢); `SymbolFont.install()` adds it behind the engine font. Fixes the boxes in the web build.
+- Checked: `sfx_test`, `fx_test`, `art_test` pass; web build (menu, match, bay symbols); Android emulator (match starts, audio player active); recorded gameplay audio peaks at -6.6 dB without clipping. Sounds were checked by measurement, not by ear.
+- `54-gameplay-trailer.mp4` re-recorded with sound: same seeds and cuts, 35 s, 1280×720.
+- Uncommitted UI edits from 2026-12-12 in `main.gd` and `scripts/ui/` are still in the checkout and not part of 0.3.
