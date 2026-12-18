@@ -200,3 +200,4 @@ Docs, captures and export configuration only; no game code changed. Uncommitted 
 - Checked: `sfx_test`, `fx_test`, `art_test` pass; web build (menu, match, bay symbols); Android emulator (match starts, audio player active); recorded gameplay audio peaks at -6.6 dB without clipping. Sounds were checked by measurement, not by ear.
 - `54-gameplay-trailer.mp4` re-recorded with sound: same seeds and cuts, 35 s, 1280×720.
 - Uncommitted UI edits from 2026-12-12 in `main.gd` and `scripts/ui/` are still in the checkout and not part of 0.3.
+- User decision: code is MIT (`LICENSE`). Textures, icon, splash, screenshots and videos are outside it; see the README licence section.

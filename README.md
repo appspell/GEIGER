@@ -242,8 +242,13 @@ npm run build && npx cap sync
 
 ## Licence
 
-Copyright © 2026 Alexey Glukharev. No open-source licence has been chosen yet, so all rights are
-reserved. You may download and play the published builds for free.
+The code is open source under the [MIT licence](LICENSE), copyright © 2026 Alexey Glukharev. This
+covers the game, its shaders, tools and tests, the generated sounds, the symbol font and the web
+prototype.
+
+The MIT licence does not cover the AI-generated textures (`godot/assets/textures/`, except `fx/`),
+the icon and splash images, or the screenshots and videos in `docs/`. All rights to those are
+reserved. You may download, play, stream and review the published builds for free.
 
 Third-party parts keep their own licences: Godot Engine (MIT) and its components, and Kenney's
 effect textures (CC0). The full notices are in
